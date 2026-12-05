@@ -1,14 +1,18 @@
 # Herdr development environment
 
 This repository provides guides and configuration templates for running
-agent teams in Herdr on macOS. One lead coordinates Codex CLI and Claude Code
-teammates in the same space to carry a user's request through delivery.
+agent teams in Herdr on macOS and Ubuntu. One lead coordinates Codex CLI
+and Claude Code teammates in the same space to carry a user's request
+through delivery.
 
 ## Quick start
 
+- [Set up a Herdr team on Ubuntu](docs/ubuntu-team-setup.md).
 - [Lead a team in Herdr](HERDR.md#starter-prompt) with the copyable starter prompt.
 - [Set up Codex](codex/README.md) for the base setup or an optional work profile.
 - [Set up Claude Code](claude/README.md) for `claude` or `claude-k`.
+
+On macOS, follow the steps below.
 
 1. Clone this repository, or use your existing checkout. If Git is missing,
    install the [macOS Command Line Tools](#command-line-tools) first.
@@ -38,6 +42,8 @@ teammates in the same space to carry a user's request through delivery.
    [Specify and plan work](HERDR.md#specify-and-plan-work).
 
 ## Prerequisites
+
+These prerequisites apply to macOS.
 
 ### Command Line Tools
 

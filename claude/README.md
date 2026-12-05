@@ -33,9 +33,18 @@ and an unset `GOBIN`, use `~/go/bin`.
 
 ```sh
 npm install --global pyright
-npm install --global typescript-language-server typescript
 go install golang.org/x/tools/gopls@latest
 ```
+
+For TypeScript LSP, use the tested pair if you own the npm global prefix
+and intend to manage both versions there. Check the prefix with `npm prefix -g`.
+
+```sh
+npm install --global typescript-language-server@6.1.0 typescript@6.0.3
+```
+
+To preserve an existing global compiler, use
+[TypeScript LSP in a separate prefix](../docs/ubuntu-team-setup.md#typescript-lsp-in-a-separate-prefix).
 
 | Tool | Used by |
 | --- | --- |
