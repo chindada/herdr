@@ -20,18 +20,24 @@ def overlay_tables(base, higher_priority):
 
 
 def local_mcp_variables(config_paths):
+    """Classify effective servers before merging their local references.
+
+    Only the public Context7 template may emit ?CONTEXT7_API_KEY. A second
+    server requiring that key keeps the ordinary, required name instead.
+    """
     config = {}
     for config_path in config_paths:
         with open(config_path, "rb") as config_file:
             overlay_tables(config, tomllib.load(config_file))
 
     names = set()
-    for server in config.get("mcp_servers", {}).values():
+    optional = set()
+    for name, server in config.get("mcp_servers", {}).items():
         transport = [server[key] for key in ("command", "url") if key in server]
         if len(transport) != 1:
             raise ValueError("Expected exactly one of command or URL")
-        if not isinstance(transport[0], str):
-            raise TypeError("Expected a command or URL string")
+        if not isinstance(transport[0], str) or not transport[0].strip():
+            raise TypeError("Expected a nonblank command or URL")
         enabled = server.get("enabled", True)
         if not isinstance(enabled, bool):
             raise TypeError("Expected a boolean enabled flag")
@@ -62,6 +68,11 @@ def local_mcp_variables(config_paths):
                 if source == "local":
                     forwarded_names.add(entry["name"])
             server_names = forwarded_names - env.keys()
+            if (enabled and name == "context7" and server["command"] == "npx"
+                    and args == ["-y", "@upstash/context7-mcp"]
+                    and "CONTEXT7_API_KEY" in server_names):
+                server_names.remove("CONTEXT7_API_KEY")
+                optional.add("CONTEXT7_API_KEY")
         else:
             if any(key in server for key in ("args", "env", "env_vars")):
                 raise ValueError("Stdio fields are not supported for HTTP")
@@ -82,9 +93,9 @@ def local_mcp_variables(config_paths):
         if enabled:
             names.update(server_names)
 
-    if not all(re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", name) for name in names):
+    if not all(re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", name) for name in names | optional):
         raise ValueError("Invalid environment variable name")
-    return sorted(names)
+    return sorted(names) + ["?" + name for name in sorted(optional - names)]
 
 
 if __name__ == "__main__":

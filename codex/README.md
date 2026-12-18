@@ -157,8 +157,8 @@ enabled = false
 
 This example disables Context7 for local reviews. Merge the Context7
 setting into any existing review profile. To opt in, set `enabled = true`
-in that table and export `CONTEXT7_API_KEY` in the pane that will launch
-the reviewer.
+in that table. The base stdio configuration allows public access. For
+keyed access, export `CONTEXT7_API_KEY` in the reviewer's launch pane.
 
 For approval-based reviews, launch from the task checkout with
 `codex --no-daemon --profile review`. Inspect the frozen candidate and report
@@ -320,8 +320,10 @@ for the target checkout, `CODEX_HOME` when set, and the default or named
 profile. Use the passing route and keep `--no-daemon` on every Herdr launch.
 Set `herdr_source` to the verified absolute source checkout path for offline
 installation diagnostics. The helper reports variables referenced by the
-configuration. Use the preflight to identify credentials required for the
-task. `codex mcp list` shows configuration inventory and can contact
+configuration. Even when the helper lists a tool such as `uvx` as optional,
+check the command for each enabled stdio server on the actual launch route.
+Use the preflight to identify credentials required for the task.
+`codex mcp list` shows configuration inventory and can contact
 configured HTTP MCP servers and send configured headers.
 
 Use the base profile by default.
@@ -341,8 +343,11 @@ codex --no-daemon --profile work
 ```
 
 Use `/mcp` in the session and call one read-only tool from each server the
-task needs, including servers enabled by the trusted project. Report a
-successful Context7 lookup with `CONTEXT7_API_KEY` unset as public access.
+task needs, including servers enabled by the trusted project. The base
+`context7` entry (`npx -y @upstash/context7-mcp`) can forward
+`CONTEXT7_API_KEY` when available. Without it, the checker reports a
+public-only notice. A successful keyless lookup proves public access only.
+Other required uses of the same key still need a nonempty export.
 With Context7 disabled in the example `review` profile, skip its checks.
 For GitLab work on the `work` profile, require a nonempty exported
 `GITLAB_PERSONAL_ACCESS_TOKEN` and a successful authenticated read-only call.

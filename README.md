@@ -153,8 +153,14 @@ instead of the persistent cache. The Claude Code check uses `jq` when available.
 
 When the parser is available, the script checks configuration syntax, basic MCP
 fields, and the local environment variables they reference. It reports only
-credential names and their status. Set `enabled = false` in the configuration for
-any Codex MCP server you do not use.
+credential names and their status. The [Codex template](codex/config.toml)
+allows public-only Context7 access without `CONTEXT7_API_KEY`. Other required
+references to that key still fail if it is missing. Set `enabled = false`
+for any Codex MCP server you do not use.
+
+Optional tool hints describe installation needs. Check each enabled server's
+executable on the actual launch route, then verify authenticated access with
+a read-only call when the task requires it.
 
 Exit code `0` means the basic checks passed, `1` means a required item is missing
 or invalid, and `2` means the command was used incorrectly. The script reports

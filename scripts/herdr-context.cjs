@@ -49,18 +49,19 @@ function statePath(...parts) {
   return join(stateDir, createHash("sha256").update(JSON.stringify(parts)).digest("hex"));
 }
 
-const notePath = (address, checkout, session) => statePath(address, checkout, session);
-const ownerPath = (address, checkout) => statePath("session", address, checkout);
-// Design: scope the active session and canonical checkout to one pane on one
-// Core. Existing live-note, saved-note, and owner keys retain their format.
-// Implementation: add the inherited HC_SESSION to the active key for named
-// cores. The default Core keeps the address-only active key.
-// Example: for t7, the default key hashes ["active","t7"] and the review Core
-// hashes ["active","review","t7"].
-const activePath = (address) => {
-  const core = process.env.HC_SESSION;
-  return core ? statePath("active", core, address) : statePath("active", address);
-};
+// Each Core can have a t7 in the same checkout. Keep every default key intact.
+const core = process.env.HC_SESSION;
+// Isolate live and saved notes by Core. An omitted session still denotes the
+// live note, e.g. ["note","review","t7","/repo",null].
+const notePath = (address, checkout, session) => core
+  ? statePath("note", core, address, checkout, session)
+  : statePath(address, checkout, session);
+// Give each named Core its own owner, e.g. ["session","review","t7","/repo"].
+const ownerPath = (address, checkout) => core
+  ? statePath("session", core, address, checkout)
+  : statePath("session", address, checkout);
+// Keep the pane's active key stable, e.g. ["active","review","t7"].
+const activePath = (address) => core ? statePath("active", core, address) : statePath("active", address);
 
 // Design: an absent pointer selects the legacy lookup. A present pointer must
 // be regular-file metadata with a nonempty session and an absolute checkout.
@@ -90,10 +91,12 @@ function readActive(address) {
 
 // Design: choose the checkout key for `address` from a directory. With an
 // active pointer the directory must resolve to the pointer's canonical
-// checkout, and a mismatch names the active checkout. A pointerless session
-// (started by the previous helper) keeps exactly the previous helper's key
+// checkout, and a mismatch names the active checkout. A pointerless default
+// session (started by the previous helper) keeps the previous helper's key
 // spelling, so its owner, live note, and saved notes stay where they were and
 // save never accepts a session that load could not restore.
+// A named Core needs both its pointer and its own matching owner. For example,
+// an old review/t7 pointer alone cannot establish who wrote the shared note.
 // Implementation: callers open the state directory first. Returns the
 // checkout key, the pointer (or null), and the owner session ("" when none).
 // Example: with pointer {session:"s1", checkout:"/a"},
@@ -102,12 +105,16 @@ function readActive(address) {
 function selectCheckout(address, cwd) {
   const { checkout, legacy } = checkoutRoot(cwd);
   const active = readActive(address);
-  if (!active) return { checkout: legacy, active, owner: readNote(ownerPath(address, legacy)) };
-  if (active.checkout !== checkout) {
+  if (!active && !core) return { checkout: legacy, active, owner: readNote(ownerPath(address, legacy)) };
+  if (active && active.checkout !== checkout) {
     throw new Error(`The active checkout for ${address} is ${active.checkout}, not ${checkout}. ` +
       `Run herdr-context from ${active.checkout}.`);
   }
-  return { checkout, active, owner: readNote(ownerPath(address, checkout)) };
+  const owner = readNote(ownerPath(address, checkout));
+  if (core && (!active || active.session !== owner)) {
+    throw new Error(`No matching checkpoint owner for ${address} on this Core. Start a fresh session with SessionStart enabled.`);
+  }
+  return { checkout, active, owner };
 }
 
 function openState(create) {

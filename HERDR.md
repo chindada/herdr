@@ -113,8 +113,9 @@ the profile uses Dart. For a plain local Core Dart probe, use
 `hc exec --cwd "$project_dir" -- /bin/sh -c 'command -v dart'`.
 Check credentials required by the selected profile and task from a child
 process. Report variable names with `set` for exported, nonempty values or
-`unset` otherwise. Skip checks for disabled tools and report optional gaps
-without blocking unrelated work.
+`unset` otherwise. Check each enabled server's executable on the launch
+route even if the offline checker labels the tool optional. Skip checks for
+disabled tools and report optional gaps without blocking unrelated work.
 
 Use `hc exec` on the planned machine, cwd, wrapper, and nonsecret overrides
 for an initial non-PTY probe. When selecting a login wrapper or when startup
@@ -263,10 +264,36 @@ change leaves the launch alias and its rules in place.
 
 Limit permissions to the team names and commands the role needs. Place
 `--` before the literal name or authorized address in a permitted command.
-For a member's return path, verify two literal lookups, one for the member
-and one for the lead, and a separate send to the lead. Check both returned
+The Codex and Claude member examples above allow two literal `hc get`
+lookups (self and lead) and a separate send to the lead. Check both returned
 addresses against the roster in the expected space and working directory.
-A reviewer can print READY and the verdict in its pane for the lead to read.
+The examples omit the pre-send screen read. Automatic replies also require
+separate authorization for `hc read --lines 0 -- <lead>` with the verified
+literal selector, for example `hc read --lines 0 -- project-lead`.
+In manual mode the person can approve that exact read when prompted.
+If a safe, authorized read is unavailable, use a print-only return path.
+The lead collects and verifies READY or the handback from the member's pane.
+
+Before each `hc send`, including onboarding, READY, routine assignments and
+handbacks, use `hc get` to verify the live recipient against the roster
+and check the foreground CLI and status. Inspect the visible composer with
+`hc read --lines 0` using authorized selectors. The draft hold is finite.
+Even a quiet pane can contain a person's draft. A working lead can receive
+a handback if its input is clear. Defer dispatch if the target is blocked,
+in error, unexpected, has a draft, queued input or dialog, or cannot be
+inspected safely. For replies in those cases, print READY or the handback
+and report pointer in the sender's pane for the lead to collect. Never
+force delivery or use keys to bypass a prompt.
+
+A failed or timed-out send may have arrived. Check status, screen and any
+acknowledgment, including after `not_started` from `hc send --wait`.
+Retry only after confirming non-delivery and checking the input again.
+
+Run each `hc wait` alone in its own tool call. End the call when it returns.
+For `reason: message`, process the next input, which may arrive late. The
+message is delivered to you directly. For `reason: timeout`, check progress
+separately and wait again in a new call if needed. Neither reason proves
+the assignment finished. Avoid loops, sleeps and polling.
 
 ### Add a member
 
@@ -287,8 +314,9 @@ checkout path on that machine and keep the returned full address.
 For a requested shared layout, use [Show the team](#show-the-team) to
 move the same authorized terminals into the lead's tab.
 
-The local examples below use user-authorized team launch flags and, for
-Claude, opted-in status-line telemetry.
+The local examples below assume the user authorized both team launch flags
+and Claude status-line telemetry. Apply only the options in each authorized
+roster entry, including when using a wrapper.
 
 ```zsh
 hc run --bg --cwd "$project_dir" --parent "$lead" \
@@ -368,17 +396,21 @@ hc run --bg --cwd "$project_dir" --parent "$lead"
 
 A member ends when its parent ends unless you add `--outlive-parent`.
 
-For a prepared shell or launch without the first prompt, wait for the
-intended CLI to start. Verify its working directory and inspect the pane
-for an idle, empty composer before sending onboarding. Check delivery
-before resending after a timeout. Use a verified alias if the lead's
-rules require one.
+On a plain shell, `hc wait` normally waits for exit. After the authorized
+CLI launch, confirm the intended foreground CLI and cwd, then inspect the
+visible screen in a separate call. Use a verified alias if required.
 
 ```zsh
-hc wait --timeout 45 -- "$member"
 hc get -- "$member"
+```
+
+```zsh
 hc read --lines 0 -- "$member"
 ```
+
+Send onboarding only for a confirmed missing prompt with an idle, empty
+composer. Follow [Prepare team communication](#prepare-team-communication)
+for every send and uncertain delivery.
 
 ```zsh
 hc send -- "$member" "$onboarding_prompt"
@@ -420,7 +452,8 @@ apply the change a moment later. Before you continue, confirm in
 its space there and in `hc get`. A member started without labels can gain
 a space when it is shown.
 
-A member that already has a pane somewhere else must give it up first.
+To move a member that already has a pane, park it first. Closing the pane,
+tab or space ends the terminal.
 Parking removes the pane, turns off core keep, and leaves the program
 running. It can also answer `pending: true`.
 
@@ -462,8 +495,14 @@ separately and press Enter after each edit.
 
 For CLI-driven setup, check the installed app guide named by
 `herdr-app --skill` and the shipped `mods/company-pane/main.js` for the
-current contract. A temporary personal overlay opened with `mod.open` can
-apply it. Where the header uses `pixel-hq.names`, read `pixel-hq-names.json`
+current contract. For a temporary personal overlay, import `checking` from
+`"herdr"` and guard every side effect with `if (checking()) return;`.
+Checks run `init()` and can still launch commands or write files. After
+each change require `herdr-app check "$mod_dir"` to pass on the overlay's
+directory before use. Inspect `herdr-app status` before `mod.open`, which
+toggles the overlay. Open it only if absent and verify its identity.
+
+Where the header uses `pixel-hq.names`, read `pixel-hq-names.json`
 under `appHome()` with `readTextFile`. Parse that exact snapshot, treating a
 missing file as an empty map. Merge live-only pane entries from `shared`
 into the persisted map, keeping persisted entries for existing pane IDs.
@@ -472,6 +511,13 @@ original raw snapshot as `expected` to `writeTextFile`. On a stale-snapshot
 rejection, re-read and rebuild the merge before retrying. Publish with
 `setShared` only after the write succeeds. Report a blocker if the installed
 desktop cannot set the labels.
+
+After use, recheck `herdr-app status`. Only if the temporary overlay you
+opened is still open and its identity matches the original mod name, run
+`herdr-app do mod.open --name "$mod_name"` once to toggle it closed.
+If already closed, leave it closed. Verify closure with `herdr-app status`.
+If identity, state or closure is uncertain, stop and report the blocker.
+Never toggle blindly or dismiss an unrelated overlay.
 
 Check `herdr-app status` for layout errors and compare the roster against
 the terminal and pane pairs in `herdr-app ls`. For requested Pixel HQ
@@ -510,8 +556,11 @@ This step is setup only. Leave the checkout and layout as they are.
    lookups and verify both addresses against the roster.
 3. Reply with READY and the terminal=, role=, space= and cwd= fields.
    Include the verified parent and rules read. Use hc send -- <lead-address>
-   "<reply>" when authorized, using a verified alias if required. Otherwise,
-   print the reply in your pane.
+   "<reply>" only when authorized and safe under Prepare team communication.
+   Verify the lead's status and visible input first with a separately
+   authorized hc read --lines 0 -- <lead-address>, using a verified alias
+   if required. If the read or send is unavailable or unsafe, print only
+   in your pane for the lead to collect and verify.
 
 Stay interactive and wait for an assignment from the lead.
 Launch authority belongs to the lead. Review turns are read-only. Edit the
@@ -552,18 +601,21 @@ lead checks context used in their own session and the recipient's session.
 Use the read methods under [Context checkpoints](#context-checkpoints).
 Set `member` to the verified address or required alias. Confirm the
 assignment began through a new reported working turn or the member's
-acknowledgement. For uncertain delivery, inspect the member's status and
-screen before resending.
+acknowledgement. Apply [Prepare team communication](#prepare-team-communication)
+before dispatch, on uncertain delivery and for every wait.
 
 ```zsh
 hc wait --timeout 45 -- "$member"
+```
+
+After processing the wait result, inspect progress in a new call as needed.
+
+```zsh
 hc get -- "$member"
 hc read --lines 0 -- "$member"
 ```
 
-Inspect the wait reason and current state. With `reason: message`, read the
-incoming message. With `reason: timeout`, check progress before waiting
-again. A live terminal can finish a turn and stay available. A terminal
+A live terminal can finish a turn and stay available. A terminal
 exit ends the program and may leave the assignment unfinished. Before
 advancing or dispatching again, match the actual handback or blocker to the
 outstanding assignment and its candidate digest.
@@ -753,12 +805,14 @@ The member checks their own context before sending. The lead checks their
 own on receipt. Use the read methods under
 [Context checkpoints](#context-checkpoints).
 
-Send the verified lead a short `hc` handback in Taiwan Traditional Chinese
+Check the lead's status and visible input under
+[Prepare team communication](#prepare-team-communication). When safe,
+send the verified lead a short `hc` handback in Taiwan Traditional Chinese
 with the outcome or verdict, absolute report path, candidate SHA-256 when
 applicable, and any decision or blocker that needs the lead. If no durable
 writable location is available, deliver the English report with the same
 required fields through an authorized channel. Print the handback or report
-in the pane when that is the agreed return path.
+in the pane when that is the agreed return path or a send is unsafe.
 
 ```zsh
 hc send -- "$lead" \
@@ -843,8 +897,12 @@ unsafe, wait for a safe one or report the blocker to the lead.
 
 Record, save, and load in the session's assigned checkout. If a current
 session reports a checkout mismatch, return to the checkout in the diagnostic.
-A session initialized by an older helper keeps its per-checkout lookup until
-the updated helper initializes a session.
+The default Core keeps its existing keys and legacy per-checkout lookup.
+Each named Core (`HC_SESSION`) has separate checkpoint files. Older shared
+files cannot establish ownership for a named Core. After updating the helper,
+start a fresh CLI session on that named Core with both hooks trusted, verify
+that `SessionStart` initialized the session in its assigned checkout and
+record a new task note before compaction.
 
 Each new, resumed, cleared, or forked session starts without a note, so
 record one in that session before compacting. `PreCompact` saves the note
@@ -881,13 +939,19 @@ keys.
 
 ```zsh
 hc wait --timeout 45 -- "$peer"
+```
+
+Handle the [wait result](#prepare-team-communication) first. In a new call,
+verify the peer again before continuing.
+
+```zsh
 hc get -- "$peer"
 hc read --lines 0 -- "$peer"
 ```
 
 Check the status and screen right away. Continue when the peer is idle or
-done, its composer is empty, and the pane shows no dialog or draft. Then
-invoke the helper on its own.
+done, its composer is empty and the pane shows no dialog, draft or queued
+input. Then invoke the helper on its own.
 
 ```zsh
 herdr-context compact "$peer"
@@ -903,8 +967,8 @@ session and its screen to confirm compaction succeeded and the composer
 is ready. The teammate reports completion to the lead. The lead resumes
 its own work from the record or sends the member one continuation for the
 recorded assignment. The lead dispatches the next assignment when the
-current one is complete. Check the pane before repeating a continuation
-whose delivery is unclear.
+current one is complete. Retry a continuation only after confirming
+non-delivery and checking the recipient's input again.
 
 If a pane reaches its context limit without a usable prompt, or shows a
 dialog, an error, or a person's draft, do not type into it. Tell the
@@ -991,10 +1055,11 @@ Authorized roster and launch commands:
 - Claude coder: env HERDR_STATUSLINE_LABELS=1 claude --dangerously-skip-permissions
 - Claude reviewer: env HERDR_STATUSLINE_LABELS=1 claude --dangerously-skip-permissions
 
-Keep `env HERDR_STATUSLINE_LABELS=1` and the permission flag after `--` in
-each Claude `hc run` argv to scope the opt-in to that child launch. `env`
-bypasses shell aliases, so add the selected profile's `CLAUDE_CONFIG_DIR`
-to that `env` and use a verified `claude` path, as in Add a member.
+For each Claude entry independently, use the verified executable and
+selected CLAUDE_CONFIG_DIR after -- in hc run. Include the permission
+bypass only when that entry authorizes it. Include HERDR_STATUSLINE_LABELS=1
+only when that entry opts in. Otherwise remove any inherited label opt-in
+in the child environment. Never restore options removed from the roster.
 
 Reuse matching live authorized members and launch only missing members as
 interactive children. Use actual addresses as names. Omit new aliases
@@ -1006,8 +1071,10 @@ wait for launch authorization. Use hc run --bg for prepared shells.
 Run Launch preflight for each requested profile, including the Codex Dart
 probe where applicable, and launch on the route that passes.
 
-Before resending or assigning work to a live member with null or unexpected
-status, read its screen with hc read --lines 0. Report startup trust or
+Follow Prepare team communication for every wait and send, including
+dispatch, READY and handback. Verify the recipient and visible input first.
+Defer unsafe dispatch and collect replies from the sender's pane when
+needed. Retry only confirmed non-delivery. Report startup trust or
 bypass acknowledgment dialogs and let the user clear them. Verify initial
 delivery afterward. Separate useful checks from avoidable scratch cleanup
 and continue through a permitted alternative if cleanup is declined.

@@ -48,7 +48,8 @@ check_file() {
 # without printing its value. A missing awk is its own failure, distinct from
 # an unset variable.
 # Implementation: awk is resolved on PATH once; ENVIRON reads only exported
-# variables. The names arrive one per line.
+# variables. Only the Codex parser can prefix a validated name with ? to
+# allow a public lookup, e.g. ?CONTEXT7_API_KEY.
 # Example: check_mcp_environment 'CONTEXT7_API_KEY' prints
 # "[OK] CONTEXT7_API_KEY is exported and nonempty" or an unset error.
 check_mcp_environment() {
@@ -64,10 +65,13 @@ check_mcp_environment() {
 '
   pending=$1${newline}
   while [ -n "${pending}" ]; do
-    variable_name=${pending%%"${newline}"*}
+    reference=${pending%%"${newline}"*}
+    variable_name=${reference#\?}
     pending=${pending#*"${newline}"}
     if awk -v name="${variable_name}" 'BEGIN { exit(length(ENVIRON[name]) == 0) }' </dev/null; then
       ok "${variable_name} is exported and nonempty"
+    elif [ "${reference}" != "${variable_name}" ]; then
+      note "${variable_name} is unset or empty. Context7 access is public-only."
     else
       fail "${variable_name} is unset, unexported, or empty"
     fi
@@ -129,6 +133,8 @@ check_codex_config() {
   fi
 }
 
+# Check one profile's settings and user-level servers with jq. For example,
+# claude-k reads only its own .claude.json for credential placeholders.
 check_claude_config() {
   claude_settings_file="$1/settings.json"
   claude_mcp_file="$1/.claude.json"
@@ -152,18 +158,21 @@ check_claude_config() {
   fi
   check_file "${claude_mcp_file}" || return
 
+  # Require usable transport strings before scanning placeholders. For
+  # example, a whitespace-only URL cannot identify an HTTP endpoint.
   if claude_variables=$(jq -rs '
     def string_array: type == "array" and all(.[]; type == "string");
     def string_map: type == "object" and all(.[]; type == "string");
+    def nonblank: type == "string" and test("\\S");
     def basic_server:
       if type != "object" then false
       elif (has("type") | not) or .type == "stdio" then
-        (.command | type == "string" and length > 0)
+        (.command | nonblank)
         and ((has("args") | not) or (.args | string_array))
         and ((has("env") | not) or (.env | string_map))
       elif .type == "http" or .type == "sse" or .type == "streamable-http"
           or .type == "ws" then
-        (.url | type == "string")
+        (.url | nonblank)
         and ((has("headers") | not) or (.headers | string_map))
       else false end;
 
@@ -230,11 +239,14 @@ for tool in uv hc git node npm npx; do
   fi
 done
 
+# Isolate nested version commands from the pane's checkpoint identity.
+# For example, unset the ID inside $(...) so the parent still checks the helper.
 if [ "${target}" = codex ]; then
   # A non-directory config path keeps the version probe from creating Codex helper files.
   if ! command -v codex >/dev/null; then
     fail 'codex is missing from PATH'
-  elif codex_version=$(CODEX_HOME=/dev/null codex --version 2>/dev/null) && [ -n "${codex_version}" ]; then
+  elif codex_version=$(unset HC_TERMINAL_ID &&
+      CODEX_HOME=/dev/null codex --version 2>/dev/null) && [ -n "${codex_version}" ]; then
     ok "${codex_version}"
   else
     fail 'Could not determine the Codex CLI version'
@@ -257,7 +269,8 @@ else
   claude_bin="${HOME}/.local/bin/claude"
   if [ ! -x "${claude_bin}" ]; then
     fail "No executable Claude Code binary at ${claude_bin}"
-  elif claude_version=$(CLAUDE_CONFIG_DIR="${claude_config_dir}" "${claude_bin}" --version 2>/dev/null) && [ -n "${claude_version}" ]; then
+  elif claude_version=$(unset HC_TERMINAL_ID &&
+      CLAUDE_CONFIG_DIR="${claude_config_dir}" "${claude_bin}" --version 2>/dev/null) && [ -n "${claude_version}" ]; then
     ok "${claude_version}"
   else
     fail "Could not determine the Claude Code version of ${claude_bin}"
