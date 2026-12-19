@@ -19,16 +19,22 @@ def overlay_tables(base, higher_priority):
             base[key] = value
 
 
+def effective_config(config_paths):
+    """Load the base config and overlay each profile, e.g. config then work."""
+    config = {}
+    for config_path in config_paths:
+        with open(config_path, "rb") as config_file:
+            overlay_tables(config, tomllib.load(config_file))
+    return config
+
+
 def local_mcp_variables(config_paths):
     """Classify effective servers before merging their local references.
 
     Only the public Context7 template may emit ?CONTEXT7_API_KEY. A second
     server requiring that key keeps the ordinary, required name instead.
     """
-    config = {}
-    for config_path in config_paths:
-        with open(config_path, "rb") as config_file:
-            overlay_tables(config, tomllib.load(config_file))
+    config = effective_config(config_paths)
 
     names = set()
     optional = set()
@@ -98,10 +104,35 @@ def local_mcp_variables(config_paths):
     return sorted(names) + ["?" + name for name in sorted(optional - names)]
 
 
+def stdio_commands(config_paths):
+    """List executables the effective profile needs, without starting them.
+
+    Design: validate servers exactly as the variable check does, then report
+    enabled stdio commands plus dart for an enabled dart-flutter plugin.
+    Implementation: the plugin flag must be a boolean; a missing flag means
+    disabled. Example: an enabled `command = "npx"` server and
+    `[plugins."dart-flutter@dart-flutter"] enabled = true` print dart, npx.
+    """
+    local_mcp_variables(config_paths)
+    config = effective_config(config_paths)
+    commands = {server["command"] for server in config.get("mcp_servers", {}).values()
+                if "command" in server and server.get("enabled", True)}
+    plugin = config.get("plugins", {}).get("dart-flutter@dart-flutter", {})
+    enabled = plugin.get("enabled", False)
+    if not isinstance(enabled, bool):
+        raise TypeError("Expected a boolean plugin enabled flag")
+    if enabled:
+        commands.add("dart")
+    return sorted(commands)
+
+
 if __name__ == "__main__":
+    # `--commands` selects the executable list; the default prints variable names.
+    list_commands = sys.argv[1:2] == ["--commands"]
+    paths = sys.argv[2:] if list_commands else sys.argv[1:]
     try:
-        variable_names = local_mcp_variables([sys.argv[1], *sys.argv[2:]])
+        lines = (stdio_commands if list_commands else local_mcp_variables)([paths[0], *paths[1:]])
     except (AttributeError, IndexError, KeyError, OSError, TypeError, ValueError):
         raise SystemExit(1)
-    for name in variable_names:
-        print(name)
+    for line in lines:
+        print(line)

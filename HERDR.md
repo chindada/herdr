@@ -141,6 +141,44 @@ read-only call, and make a read-only call when the task depends on that
 server. Require authenticated read-only access when the task needs it, such
 as GitLab on Codex `work`. Report a keyless Context7 lookup as public access.
 
+For a local launch, when the Herdr source scripts are available, the
+source helper runs these checks for one profile after the
+[target check](#record-the-facts). Without them, or for a remote or
+guide-only launch, run the checks above by hand.
+
+```zsh
+node "$herdr_source/scripts/herdr-team.cjs" preflight --lead "$lead" \
+  --cli codex --checkout "$project_dir" --space "$space_id" \
+  --source "$herdr_source" --profile claude --statusline-labels
+```
+
+It runs the offline checker and a fixed probe through `hc exec` in the
+checkout. If items are missing, it repeats both through the login wrapper,
+then repeats them in a short non-agent `hc run --rm --no-notify` PTY probe.
+Add `--pty` to require that PTY probe on the direct route too. Login startup
+output is ignored, and only parsed facts are printed.
+
+Options are typed and stay the same in every attempt. `--codex-profile`
+selects the Codex profile and `--settings` the Claude settings file.
+`--codex-home` sets `CODEX_HOME`; without it, an inherited `CODEX_HOME`
+fails the route. `--path` sets the child `PATH`. `--statusline-labels` sets
+`HERDR_STATUSLINE_LABELS=1`; without it, an inherited label opt-in fails the
+route. Environment values are passed as `env` after the `herdr-member`
+sentinel. `--require` and `--require-env` add task tools and credentials,
+and enabled plugin placeholders such as `${API_KEY}` are required too.
+
+Exit 0 prints the verified route as JSON arrays: the wrapper, `cli_args`
+such as `--profile work` or `--settings`, and environment `overrides`. It
+also lists each checked credential as set, unset or public-only, without
+values; the PTY probe must report the same statuses. The route omits role
+flags. Add each role's authorized flags, such as `--yolo --no-daemon` or
+`--dangerously-skip-permissions`, directly to the CLI. Exit 1 lists the
+missing items and the next check. Preflight sees only the Core and login
+routes. For credentials entered in a prepared shell, use the same-shell
+recheck above instead of rerunning preflight. A timed-out probe is reported
+by address and left alone. MCP connectivity, authentication, launch
+authorization and post-launch `hc get` checks stay separate.
+
 ## Three levels of verification
 
 Each level proves more and touches more. Use the lowest one that answers your
@@ -213,6 +251,23 @@ pwd -P
 herdr-app status
 herdr-app ls
 ```
+
+Before a local launch, when the Herdr source scripts are available, run the
+read-only target check from the target checkout with the expected lead,
+CLI, checkout and local space ID. Remote and guide-only setups use the
+manual steps below. It reads only
+`hc get`, `hc server status`, `herdr-app ls` and `herdr-app status`.
+
+```zsh
+node "$herdr_source/scripts/herdr-team.cjs" target --lead "$lead" \
+  --cli codex --checkout "$project_dir" --space "$space_id"
+```
+
+Exit 0 verifies live evidence, the lead address and foreground CLI, one
+physical checkout directory and exactly one local pane for the lead in that
+space. Warnings for an old launch folder, an old space folder or a different
+displayed space leave the target unchanged. On exit 1, resolve the named
+discrepancy or use the manual steps below. Exit 2 means incomplete flags.
 
 Record these values:
 
@@ -493,31 +548,63 @@ current roster role (`Lead`, `Coder`, or `Reviewer` for the standard roster).
 Where the header editors are available, click the name and the role chip
 separately and press Enter after each edit.
 
-For CLI-driven setup, check the installed app guide named by
-`herdr-app --skill` and the shipped `mods/company-pane/main.js` for the
-current contract. For a temporary personal overlay, import `checking` from
-`"herdr"` and guard every side effect with `if (checking()) return;`.
-Checks run `init()` and can still launch commands or write files. After
-each change require `herdr-app check "$mod_dir"` to pass on the overlay's
-directory before use. Inspect `herdr-app status` before `mod.open`, which
-toggles the overlay. Open it only if absent and verify its identity.
+For CLI-driven setup, use the optional `herdr-team-labels` overlay from
+the Herdr source when it is available. The app home is
+`${HERDR_APP_HOME:-$HOME/.config/herdr-app}`; set `app_home` to it. Install
+the overlay by copying `$herdr_source/herdr-app/mods/herdr-team-labels` to
+`$app_home/mods/herdr-team-labels` only if that folder is absent.
+If it exists, its `mod.json`, `labels.js` and `main.js` must match the
+source with `cmp`; otherwise stop. Require `herdr-app check "$mod_dir"` to
+pass on the installed copy after each change. The check adds generated
+`gpui-kit.d.ts` and `jsconfig.json` to the folder it checks, so never run
+it on the source checkout. The overlay guards its work with `checking()`,
+so a check never applies a request.
 
-Where the header uses `pixel-hq.names`, read `pixel-hq-names.json`
-under `appHome()` with `readTextFile`. Parse that exact snapshot, treating a
-missing file as an empty map. Merge live-only pane entries from `shared`
-into the persisted map, keeping persisted entries for existing pane IDs.
-Apply `{name, role}` updates only to verified target pane IDs. Pass the
-original raw snapshot as `expected` to `writeTextFile`. On a stale-snapshot
-rejection, re-read and rebuild the merge before retrying. Publish with
-`setShared` only after the write succeeds. Report a blocker if the installed
-desktop cannot set the labels.
+company-pane comes from the installed Pixel HQ pack, not from Herdr, and an
+update can change it. Mods may not read other mods' code at run time, so
+before opening the overlay verify from the shell that
+`$app_home/mods/company-pane/main.js` still contains
+`pixel-hq.names`, `pixel-hq-names.json` and `[e.pane]`, and record its
+SHA-256. On a mismatch, stop and use the manual header editing above.
 
-After use, recheck `herdr-app status`. Only if the temporary overlay you
-opened is still open and its identity matches the original mod name, run
-`herdr-app do mod.open --name "$mod_name"` once to toggle it closed.
-If already closed, leave it closed. Verify closure with `herdr-app status`.
-If identity, state or closure is uncertain, stop and report the blocker.
-Never toggle blindly or dismiss an unrelated overlay.
+Write `$app_home/herdr-team-labels-request.json` with a fresh nonblank
+`id`, `"state": "pending"` and one row per verified pane of one local space,
+using IDs from `herdr-app ls` and role `Lead`, `Coder` or `Reviewer`:
+
+```json
+{
+  "id": "team-setup-20261219-1",
+  "state": "pending",
+  "rows": [
+    {"space": "sp1", "tab": "tb1", "pane": "p1", "terminal": "t1", "role": "Lead"},
+    {"space": "sp1", "tab": "tb1", "pane": "p2", "terminal": "t2", "role": "Coder"}
+  ]
+}
+```
+
+Create the file only when it is absent, or replace a finished `applied` or
+`rejected` request with a new `id`. Never reuse an ID, and never replace or
+delete a `pending`, `claimed` or `partial` request. The overlay claims a
+request with a conditional write. It rejects the whole batch for a missing
+field, mixed spaces, a duplicate, an unknown role, a remote space, an
+unrelated pane or a stale mapping, rechecking panes just before it writes.
+Otherwise it
+merges the names with `pixel-hq-names.json`, keeping saved entries,
+live-only `shared` entries and unrelated fields. It writes against the
+exact snapshot with a bounded retry and publishes with `setShared` only
+after that write. The result replaces the claim as `applied`, `rejected`
+or `partial` with a fixed reason. A `claimed`, `partial` or missing result
+is unresolved: stop and inspect.
+
+Inspect `herdr-app status` before `mod.open`, which toggles the overlay.
+Open it only if absent, verify its identity, then read the result. After
+use, recheck `herdr-app status`. Only if the overlay you opened is still
+open and its identity matches, run
+`herdr-app do mod.open --name herdr-team-labels` once to toggle it closed.
+If already closed, leave it closed. Verify closure and the pane mapping
+with `herdr-app status` and `herdr-app ls`. If identity, state or closure
+is uncertain, stop and report the blocker. Never toggle blindly or dismiss
+an unrelated overlay.
 
 Check `herdr-app status` for layout errors and compare the roster against
 the terminal and pane pairs in `herdr-app ls`. For requested Pixel HQ
@@ -1047,7 +1134,8 @@ applicable rules and keep its verified checkout for assignments.
 
 Read the installed hc and herdr-app manuals. Use this terminal as the lead.
 Verify the target working directory, lead address, and selected machine
-and space from live state. Use the target checkout for assignments.
+and space from live state with the Herdr source's scripts/herdr-team.cjs
+target check. Use the target checkout for assignments.
 
 Authorized roster and launch commands:
 - Codex coder: codex --yolo --no-daemon
@@ -1068,7 +1156,8 @@ preserve existing sessions when reporting permission or launch mismatches.
 If no roster is authorized, propose the smallest suitable set of roles and
 wait for launch authorization. Use hc run --bg for prepared shells.
 
-Run Launch preflight for each requested profile, including the Codex Dart
+Run Launch preflight for each requested profile with the Herdr source's
+scripts/herdr-team.cjs preflight where it applies, including the Codex Dart
 probe where applicable, and launch on the route that passes.
 
 Follow Prepare team communication for every wait and send, including
