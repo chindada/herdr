@@ -216,10 +216,12 @@ leave the writing pending and follow
 This delegation applies to new work under the revised guide. Artifacts already
 accepted during this transition keep their accepted status.
 
-Under [Review and repair](#review-and-repair), the original author is the
-default repair coder and confirms the refrozen digest. Each assigned coder
-records its own [checkpoint](#context-checkpoints) before starting and
-refreshes it after each handoff.
+The lead rotates coders and reviewers on every assignment, as described in
+[Run an assignment](#run-an-assignment). Under
+[Review and repair](#review-and-repair), the original author confirms the
+refrozen digest. Each assigned coder records its own
+[checkpoint](#context-checkpoints) before starting and refreshes it after
+each handoff.
 
 ### Record the facts
 
@@ -672,6 +674,24 @@ keep the record in the note if it fits or link to the approved handoff
 record from the note. The lead resumes from the record when a result or
 direction arrives. Wait for work with an outstanding handback.
 
+Rotate coders and reviewers independently on every assignment, even within
+one task. In the task record, keep one ordered list for each role, started
+once in roster order. Also record the original author of each specification,
+plan and implementation. Carry both lists across phases, tasks, handoffs
+and [checkpoints](#context-checkpoints). Never reset them.
+
+1. Choose the first authorized, eligible member in that role's list. Give no
+   preference to anyone who already worked on or reviewed the task.
+2. Move only that member to the end when a new reported working turn or the
+   member's acknowledgement confirms the assignment. Count each reviewer
+   slot separately.
+3. A member with an unfinished assignment is not eligible for another.
+   Skipped members keep their places.
+4. If a draft, dialog or other temporary block delays delivery, keep that
+   member next and wait. Do not substitute another member. Confirm
+   non-delivery before retrying.
+5. Retries, clarifications, handbacks and author confirmations move nobody.
+
 The lead identifies a durable shared report location approved by the user or
 project. When the location is left open, use a durable, absolute shared path
 outside the checkout. Verify that each assigned member can write to their own
@@ -708,23 +728,25 @@ advancing or dispatching again, match the actual handback or blocker to the
 outstanding assignment and its candidate digest.
 
 Keep idle members productive. At each dispatch, handback, or dependency
-stall, check which members are available. Proactively give suitable idle
-members useful independent work within the authorized scope, such as
+stall, check which members are available. Proactively give idle members
+useful independent work within the authorized scope, such as
 reproductions, fixtures, review, evidence readback, or preparation for the
-next step. Give each member one bounded active unit at a time, reserve
-reviewer capacity for upcoming candidates, and keep a single editor for
-each shared checkout or resource. When nothing useful can advance within
-scope, or the user has paused the work, let the member stand by.
+next step. Assign it in the same rotation. Give each member one bounded
+active unit at a time, reserve reviewer capacity for upcoming candidates,
+and keep a single editor for each shared checkout or resource. When nothing
+useful can advance within scope, or the user has paused the work, let the
+member stand by.
 
 ### Specify and plan work
 
 A tiny change has an obvious outcome, a confined edit, and a direct check.
-The lead records its scope and check, verifies a suitable authorized coder,
-and assigns that coder. Skip the separate formal specification and plan and
-use the normal implementation review. Use the full sequence for changed
+The lead records its scope and check and assigns the next coder in
+[rotation](#run-an-assignment). Skip the separate formal specification and
+plan and use the normal implementation review. Use the full sequence for changed
 behavior, design decisions, dependencies across repositories, or work for
 which the user requests it. If a tiny change grows, review the expanded
-specification before continuing.
+specification before continuing. Assign each draft, implementation and
+repair to the next coder in rotation.
 
 1. The assigned coder writes a specification with the outcome, requirements,
    constraints, and testable acceptance criteria. Save it in
@@ -767,12 +789,14 @@ authorized local work that does not depend on the other repository.
 
 ### Review and repair
 
-The lead assigns an author and at least two eligible nonauthor reviewers
-from the authorized roster. When both CLIs are available, at least one reviewer
-uses a different CLI from the author. Record each reviewer's address, CLI,
-candidate SHA-256, and any candidate changes they authored. If fewer than two
-eligible reviewers are available, hold the gate and request authorization for
-any additional member needed.
+The lead assigns an author and at least two distinct, eligible nonauthor
+reviewers from the authorized roster, in [rotation](#run-an-assignment).
+When both CLIs are available, at least one reviewer uses a different CLI from
+the original author. For the last slot, skip members who would leave that
+requirement unmet. Record each reviewer's address, CLI, candidate SHA-256,
+and any candidate changes they authored. If fewer than two eligible reviewers
+are available, or none can meet the CLI requirement, hold the gate and
+request authorization for any additional member needed.
 
 1. The author runs the assigned checks and hands back the files and results.
    The lead freezes the candidate and gives both reviewers the same archive.
@@ -784,20 +808,22 @@ any additional member needed.
    consolidated list with a reference, evidence, expected behavior, and a
    repair check for each accepted finding. Route requirements changes through
    specification review and any affected plan review.
-3. Assign the original author as repair editor by default. If another editor
-   is needed, prefer someone outside the reviewer pair. Only the assigned
-   editor writes in the task checkout, and handback ends the editor's turn.
+3. Assign the repair to the next coder in rotation, with no preference for
+   the original author. Only the assigned editor writes in the task
+   checkout, and handback ends the editor's turn.
    Before editing, verify that the assigned paths, file contents, and
    executable bits match the frozen `payload/` and that declared deletions
    are absent. Stop and report any mismatch to the lead. Hand back the input
    SHA-256, repairs, and check results.
-4. The lead freezes the repaired candidate. The original author confirms the
-   repairs and checks for regressions on the new digest. Resolve issues from
-   that check with the lead before both eligible reviewers independently review
-   the new archive. Repeat for actionable in-scope findings. Reuse check
-   evidence only when the relevant inputs and execution environment still
-   match. On an unchanged digest, retain clean verdicts and obtain confirmation
-   from the reporter of any remaining disputed finding.
+4. The lead freezes the repaired candidate. Only the original author confirms
+   the repairs and checks for regressions on the new digest, in a read-only
+   turn outside both rotations, even if another coder made the repair. Resolve
+   issues from that check with the lead before the next reviewers in rotation
+   independently review the new archive. Repeat for actionable in-scope
+   findings. Reuse check evidence only when the relevant inputs and execution
+   environment still match. On an unchanged digest, retain clean verdicts and
+   obtain confirmation from the reporter of any remaining disputed finding.
+   This clarification leaves both lists unchanged.
 
 Pass the gate when required checks pass, no actionable in-scope findings
 remain, and the author's confirmation and two eligible reviewers' independent
@@ -1186,7 +1212,11 @@ or confirm matching passing recovery evidence. Repeat the context-check and
 handback expectations in assignments.
 
 If I supply a task, start it once its assigned members are READY. Follow
-Specify and plan work and Review and repair. For writes in another repository,
+Specify and plan work and Review and repair. Rotate coders and reviewers
+independently on every assignment, including repairs and repeat reviews of
+the same task, following Run an assignment. The sole exception is read-only
+confirmation. Assign it to the original author outside both rotations, even
+if another coder made the repair. For writes in another repository,
 report how many new Session teammates are needed and their roles, then wait
 for me to create them and verify their readiness before assigning those writes.
 Use Commit reviewed changes when I authorize a commit. When I supply only this
