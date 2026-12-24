@@ -291,12 +291,19 @@ For review work, reserve two eligible reviewers as described in
 [Review and repair](#review-and-repair).
 
 Inspect `hc ls` and verify candidates with `hc get`. Reuse an authorized
-live member whose role, running CLI conversation, parent, current directory,
-and space match. Record its actual address and any existing launch alias.
+live member whose role, running CLI conversation, effective profile, parent,
+current directory, and space match. Record its actual address and any
+existing launch alias.
 Create only missing authorized members. If a roster member has a permission
 or launch-mode mismatch, report it, preserve the session, and leave the
 entry pending. Resolve ambiguous matches before retrying. Leave unrelated
 terminals alone.
+
+Verify the effective profile against the roster entry before reuse. Use
+launch evidence such as `--profile`, `CODEX_HOME`, or `CLAUDE_CONFIG_DIR` in
+the top-level launch `argv`. An entry that names no profile means default
+Codex or primary `claude`. If a member's profile is unknown, preserve the
+session, report it, and leave the affected entries pending.
 
 ### Prepare team communication
 
@@ -791,9 +798,10 @@ authorized local work that does not depend on the other repository.
 
 The lead assigns an author and at least two distinct, eligible nonauthor
 reviewers from the authorized roster, in [rotation](#run-an-assignment).
-When both CLIs are available, at least one reviewer uses a different CLI from
-the original author. For the last slot, skip members who would leave that
-requirement unmet. Record each reviewer's address, CLI, candidate SHA-256,
+When the roster authorizes both CLIs, at least one reviewer uses a different
+CLI from the original author. An installed CLI that the roster does not
+authorize adds no requirement. For the last slot, skip members who would leave
+that requirement unmet. Record each reviewer's address, CLI, candidate SHA-256,
 and any candidate changes they authored. If fewer than two eligible reviewers
 are available, or none can meet the CLI requirement, hold the gate and
 request authorization for any additional member needed.
@@ -897,6 +905,57 @@ After the command, verify that the target branch points to the new commit,
 its parent is `base`, its tree is `reviewed_tree`, and intended deletions
 are absent. Check that the working tree has the expected state. A push
 requires its own authorization.
+
+### Claude Code tool use
+
+These rules apply to every Claude Code lead, coder, and reviewer on any
+profile. Prefer the native read, search, and edit tools that fit your role,
+and simple direct commands. Avoid unnecessary nested shells and command
+chains. Claude Code evaluates
+[compound commands](https://code.claude.com/docs/en/permissions#compound-commands)
+by subcommand, and
+[permission modes](https://code.claude.com/docs/en/permission-modes) can still
+require approval. Keep the wrappers required by
+[Launch preflight](#launch-preflight) and [Add a member](#add-a-member).
+
+Run useful checks separately from optional `rm` or `rmdir` cleanup, and defer
+cleanup that needs approval. For example, a nested shell that bundles both can
+stop with "This shell -c script runs rm and could not be checked". Respect a
+block or a declined prompt. Leave the scratch in place and continue with
+permitted, independent checks. Do not reword or retry the command to get
+around the decision.
+
+Report the warning and the affected command with secrets omitted. Follow the
+cleanup rule in [Reports and stalled work](#reports-and-stalled-work) and
+continue permitted work. Never bypass a control or force execution.
+
+When a Claude Code shell safety prompt blocks a member, the lead assists,
+whichever CLI the lead runs. A Claude lead on `claude` or `claude-k` can also
+be blocked. During setup, it designates one verified READY member from the
+existing roster as its safety helper, briefs the helper on these rules, and
+records and reports the helper's actual address. If the helper becomes
+unavailable, the lead designates another. With no READY member, it reports
+the duty as pending and the user remains the fallback.
+
+The duty is not an assignment. It adds no role, roster entry, launch option,
+or permission, moves nobody in a rotation, and grants no lead authority. The
+helper acts when an authorized status check, such as the one before a
+handback, or the user shows that the lead is blocked. It does not poll.
+
+Whoever assists takes these steps:
+
+1. Read the blocked pane only with existing read-only authorization.
+   Otherwise report its visible status and ask the user what the prompt shows.
+2. Report the warning, the affected command with secrets omitted, safe
+   independent alternatives, and the decision needed from the user. The lead
+   tells the user directly. The helper prints this in its own pane.
+3. Continue independent work. The helper continues its own assignment, and
+   other members print their handbacks while the lead is blocked.
+
+Only the user answers these prompts. Nobody else approves or rejects them,
+sends keys or messages to the blocked pane, retries the blocked command,
+bypasses a control, or expands permissions. A blocked lead resumes after the
+user answers.
 
 ### Reports and stalled work
 
@@ -1143,12 +1202,14 @@ READY terminal=t7 role=reviewer space=sp123 cwd=/srv/project
 
 ## Starter prompt
 
-Choose the prompt for your running lead.
+Choose the prompt for your running lead and team.
 
-- [Codex lead](prompts/codex-lead.md) with one coder and one reviewer each for
-  Codex and Claude.
-- [Claude lead](prompts/claude-lead.md) for the primary `claude` profile, with
-  one coder and one reviewer each for `claude` and `claude-k`.
+| Running lead | Team | Prompt |
+| --- | --- | --- |
+| Codex | One coder and one reviewer each for Codex and Claude | [codex-lead-mixed.md](prompts/codex-lead-mixed.md) |
+| `claude` or `claude-k` | One coder and one reviewer each for Codex and primary `claude` | [claude-lead-mixed.md](prompts/claude-lead-mixed.md) |
+| `claude` or `claude-k` | One coder and one reviewer each for `claude` and `claude-k` | [claude-only.md](prompts/claude-only.md) |
+| Codex | Two coders and two reviewers on the default Codex profile | [codex-only.md](prompts/codex-only.md) |
 
 Each file has one complete block to paste into the lead. Edit its roster to
 authorize only the roles and launch commands you want. Use it on its own for
