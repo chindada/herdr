@@ -8,7 +8,8 @@ through delivery.
 ## Quick start
 
 - [Set up a Herdr team on Ubuntu](docs/ubuntu-team-setup.md).
-- [Lead a team in Herdr](HERDR.md#starter-prompt) with the copyable starter prompt.
+- [Lead a team in Herdr](HERDR.md#starter-prompt) with a copyable starter prompt
+  for a Codex or Claude lead.
 - [Set up Codex](codex/README.md) for the base setup or an optional work profile.
 - [Set up Claude Code](claude/README.md) for `claude` or `claude-k`.
 
@@ -34,8 +35,8 @@ On macOS, follow the steps below.
    [environment check](#environment-check), then
    [launch from the same pane](HERDR.md#quick-start) and verify the required
    MCP connections.
-5. Paste the starter prompt into the running lead's pane. Edit the roster
-   to authorize the roles and launch commands you want. The lead reuses
+5. Paste the matching starter prompt into the running lead's pane. Edit the
+   roster to authorize the roles and launch commands you want. The lead reuses
    compatible live members, creates missing members, and verifies READY
    and the requested layout. Paste it on its own to set up the team and
    leave it on standby, or append a task and follow
