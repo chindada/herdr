@@ -83,8 +83,10 @@ Install the [shared checkpoint helper](../HERDR.md#context-checkpoints).
 The [settings template](settings.json) configures the Herdr footer, saves
 and restores checkpoints during compaction, and starts with Remote Control
 off. It turns off auto-compact so team agents can choose when to use
-`/compact`. The block below creates missing settings files. Remove the
-second directory from the loop if you only use the primary profile.
+`/compact`. A new Herdr lead can opt into an
+[automatic fallback](#optional-fallback-for-a-new-herdr-lead) for one launch.
+The block below creates missing settings files. Remove the second directory
+from the loop if you only use the primary profile.
 
 ```sh
 (
@@ -127,6 +129,65 @@ To adopt the new defaults, review the entries copied from the old template:
 - Keep enabled plugins and marketplace entries only where used. Use
   `/plugin` in each existing profile to disable installed plugins you no
   longer need.
+
+### Optional fallback for a new Herdr lead
+
+A Claude lead can run out of context in a long turn that has no safe pause
+for `/compact`. With the template settings, the normal launch keeps automatic
+compaction off and relies on
+[manual recovery](../HERDR.md#context-checkpoints). For `claude`, it is:
+
+```zsh
+CLAUDE_CONFIG_DIR="$HOME/.claude" "$HOME/.local/bin/claude"
+```
+
+If you opt in, start a fresh, authorized lead with Claude Code's automatic
+compaction as a fallback. In the assigned checkout, run the command for the
+lead's profile and keep the other options you authorized for it.
+
+For `claude`:
+
+```zsh
+CLAUDE_CONFIG_DIR="$HOME/.claude" "$HOME/.local/bin/claude" \
+  --settings '{"autoCompactEnabled":true,"idleCompaction":false}'
+```
+
+For `claude-k`:
+
+```zsh
+CLAUDE_CONFIG_DIR="$HOME/.claude-k" "$HOME/.local/bin/claude" \
+  --settings '{"autoCompactEnabled":true,"idleCompaction":false}'
+```
+
+This [session override](https://code.claude.com/docs/en/settings#change-a-setting-for-one-session)
+saves nothing to your settings files. It keeps
+[idle compaction](https://code.claude.com/docs/en/settings-reference#idlecompaction)
+off, which requires Claude Code 2.1.290 or later. Use it for the lead only.
+Members, Codex and ordinary sessions keep their current launches. A summary
+can lose detail and a checkpoint save can fail, so manual recovery still
+applies.
+
+- Pass one `--settings` value. If the lead already needs a settings file,
+  reuse its path only if the file already holds the complete required
+  configuration, including both values above. Otherwise keep the original
+  launch and report the gap. Never stack `--settings` flags or drop existing
+  protections. [Launch preflight](../HERDR.md#launch-preflight) accepts only
+  an absolute settings path, so do not pass it this inline JSON.
+- Managed settings take precedence over `--settings`.
+  [`DISABLE_AUTO_COMPACT`](https://code.claude.com/docs/en/env-vars) turns off
+  automatic compaction, and `DISABLE_COMPACT` also blocks `/compact`. Keep
+  these controls and report the gap.
+- The lead leaves `/config`, `/autocompact` and any one-time 400K prompt to
+  you. `/config` changes and
+  [`/autocompact <size>`](https://code.claude.com/docs/en/model-config#set-the-auto-compact-window)
+  save to your settings. In the 400K prompt, **Apply** and **Keep** can save
+  settings, and closing it changes none.
+
+Launch arguments show intent and do not prove protection. The lead checks and
+reports its actual coverage under
+[Context checkpoints](../HERDR.md#context-checkpoints). Pasting a starter
+prompt into a running lead cannot turn the fallback on. Keep that session
+running and use manual recovery.
 
 ### Roles and preferences
 

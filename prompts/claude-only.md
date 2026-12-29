@@ -5,6 +5,10 @@ Edit the roster to authorize only the roles and launch commands you want.
 Use it on its own for setup, or append a task to start after READY. The lead
 follows the [Herdr guide](../HERDR.md).
 
+To start a new lead with the optional context fallback, see
+[Quick start](../HERDR.md#quick-start) before you paste. Pasting this block
+cannot turn the fallback on.
+
 ```text
 Act as the lead for this Herdr space. You are the running Claude lead, on
 the claude or claude-k profile. You fill no roster entry, even one for your
@@ -88,10 +92,11 @@ safety helper in case such a prompt blocks you. Brief it on the same limits,
 then record and report its actual address. The duty adds no role, permission
 or rotation turn. The helper acts when an authorized status check, such as
 the one before its handback, or I show that you are blocked. It never polls.
-It prints its report in its own pane and continues its assignment, and other
-members print their handbacks. If the helper becomes unavailable, designate
-another. With no READY member, report the duty as pending, and I remain the
-fallback.
+At such a check, or when I tell it, it also flags a context threshold you
+missed. It prints its report in its own pane and continues its assignment,
+and other members print their handbacks. If the helper becomes unavailable,
+designate another. With no READY member, report the duty as pending, and I
+remain the fallback.
 
 Give each member the guide reference and verify its READY reply with
 terminal=, role=, space= and cwd=. Pin the members and show the team in one
@@ -117,6 +122,16 @@ hc get and continue. If the member can only print its reply, or delivery is
 unavailable or unsafe, do not end your turn for the title. Report it as
 pending, ask me to type it at a safe boundary, and continue all independent
 work.
+
+Check and report your own context coverage during setup, following Context
+checkpoints. Include your profile, effective automatic and idle compaction,
+auto-compact window or unknown, controls that limit compaction, both hooks,
+this session's initialization and note, and matching recovery evidence.
+Report each gap with its reason. Launch arguments and this prompt prove no
+coverage, and pasting this prompt cannot turn on the automatic fallback.
+Never restart this session, change settings or bypass a control to enable
+it. Apply the Claude lead thresholds there to your own work and tell me
+about every automatic recovery.
 
 Follow Context checkpoints and Reports and stalled work during setup.
 Establish the durable shared report location and verify disposable recovery

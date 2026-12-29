@@ -77,6 +77,12 @@ do the same.
 CLAUDE_CONFIG_DIR="$HOME/.claude" "$HOME/.local/bin/claude"
 ```
 
+For a new `claude` or `claude-k` lead on a mixed or Claude-only team, the
+user can opt in to an [automatic fallback for that launch](claude/README.md#3-configuration).
+Declining keeps the normal launch above and manual recovery. Pasting a
+starter cannot enable the fallback. Keep the running lead and check its
+[actual protection](#claude-lead-context) during setup.
+
 ## Launch rules
 
 A terminal started with `hc run` gets the Herdr Core's program environment
@@ -940,9 +946,10 @@ the duty as pending and the user remains the fallback.
 The duty is not an assignment. It adds no role, roster entry, launch option,
 or permission, moves nobody in a rotation, and grants no lead authority. The
 helper acts when an authorized status check, such as the one before a
-handback, or the user shows that the lead is blocked. It does not poll.
+handback, or the user shows that the lead is blocked or has reached a
+[context threshold](#claude-lead-context). It does not poll.
 
-Whoever assists takes these steps:
+For a shell safety prompt, whoever assists takes these steps:
 
 1. Read the blocked pane only with existing read-only authorization.
    Otherwise report its visible status and ask the user what the prompt shows.
@@ -1061,11 +1068,67 @@ rate-limit quota are separate measurements.
 [OpenAI developer commands](https://learn.chatgpt.com/docs/developer-commands?surface=cli)
 [Anthropic Claude Code commands](https://code.claude.com/docs/en/commands)
 
-These context-use reminders apply to the lead and every team member. At
-60% used or above, refresh the checkpoint and report pointers. At 80% used
+Codex leads and all members keep these reminders. At 60% used or above,
+refresh the checkpoint and report pointers. At 80% used
 or above, also look for the next safe stopping point and coordinate
 compaction using the procedure below if it would help. When the boundary is
 unsafe, wait for a safe one or report the blocker to the lead.
+
+#### Claude lead context
+
+The Claude team template turns off automatic and idle compaction. For the
+optional lead fallback, verify the live pane, effective `CLAUDE_CONFIG_DIR`,
+launch route, `autoCompactEnabled: true` and `idleCompaction: false`. Check
+managed settings and [environment controls](https://code.claude.com/docs/en/env-vars).
+`DISABLE_AUTO_COMPACT` disables automatic recovery. `DISABLE_COMPACT`
+also disables manual recovery. Never bypass a control or restart the lead
+to enable the fallback.
+
+Verify both trusted hooks, current-session initialization and a fresh
+note. Record the effective auto-compact window or `unknown`. Leave
+`/autocompact` and settings dialogs to the user. Launch arguments alone
+cannot prove protection. Require [matching recovery evidence](#verify-checkpoint-recovery)
+for that profile, route, model and window. Report disabled, conflicting or
+unknown settings and any unverified trigger at setup. Use verified manual
+recovery where allowed. If hooks or recovery are unsafe, preserve state,
+suspend dispatch and involve the user.
+
+With or without the fallback, check the lead's usage at setup, before
+dispatch, on receipt of a handback and before and after large reads or long
+work. Keep the recipient checks. Prefer current `agent.context`, then the
+visible `ctx` footer through an authorized screen read. Use `/context` only
+at the idle boundary above with no queued input. Since Claude Code 2.1.336,
+the local [footer percentage](https://code.claude.com/docs/en/statusline#context-window-fields)
+uses the auto-compact window when enabled and the context window otherwise.
+If no reading is reliable, report unknown, refresh the note, retain any
+hold and seek a safe reading before more large work.
+
+| Lead context used | Add this action at or above the threshold |
+| --- | --- |
+| 60% | Refresh the note and report pointers. Limit further reads. |
+| 70% | At the next safe stop, refresh the note, log the request, ask an authorized peer to compact and end the turn. |
+| 80% | Immediately suspend new dispatch. Preserve state, collect pending results and arrange recovery. |
+| 90% | Immediately alert the user with the risk, recovery status and any action needed. Keep the hold. |
+
+Apply every crossed action on a jump. A jump from 59% to 91% requires
+the hold and alert immediately. Escalate a limit error or unusable prompt
+at any reading. Claude controls [automatic timing](https://code.claude.com/docs/en/model-config#context-window-and-auto-compaction).
+
+Brief the [existing safety helper](#claude-code-tool-use) to flag missed
+thresholds during authorized contact or on user notice. Use only existing
+read access and [safe communication](#prepare-team-communication). Print
+in the helper's pane if contact is unsafe or print-only. Alert the user at
+90% or on failure. Observation grants no authority to type or compact.
+Replace an unavailable helper with another verified READY member or
+involve the user.
+
+Link the lead's 2,048-byte note to the durable task record. Include scope,
+candidate SHA-256 and exact next action in the note. Keep both ordered
+rotations, original authors, sole editor, assignments, pending dispatches,
+acknowledgments, outstanding peer requests, pending and collected reports,
+decisions and blockers in the record.
+
+#### Save and restore checkpoints
 
 Record, save, and load in the session's assigned checkout. If a current
 session reports a checkout mismatch, return to the checkout in the diagnostic.
@@ -1121,9 +1184,11 @@ hc get -- "$peer"
 hc read --lines 0 -- "$peer"
 ```
 
-Check the status and screen right away. Continue when the peer is idle or
-done, its composer is empty and the pane shows no dialog, draft or queued
-input. Then invoke the helper on its own.
+For a Claude lead, verify the request is still outstanding in the durable
+record and automatic recovery has not superseded it. If uncertain, stop
+and report. Check the status and screen right away. Continue when the peer
+is idle or done, its composer is empty and the pane shows no dialog, draft
+or queued input. Then invoke the helper on its own.
 
 ```zsh
 herdr-context compact "$peer"
@@ -1144,14 +1209,31 @@ non-delivery and checking the recipient's input again.
 
 If a pane reaches its context limit without a usable prompt, or shows a
 dialog, an error, or a person's draft, do not type into it. Tell the
-person what the screen shows. They can clear it and run `/compact` there.
+person what the screen shows. They can clear it and run `/compact` if allowed.
 If the session cannot continue, the person can end it, and the lead starts
 a replacement and sends the latest assignment and candidate SHA-256. The
 replacement records a new note before it starts work.
 
-Claude Code's team template turns off automatic and idle compaction.
-Codex's model-limit compaction remains a fallback. Both hooks cover
-automatic and manual compaction when the CLI triggers them.
+Codex retains its model-limit fallback. Both checkpoint hooks cover
+automatic and manual compaction. For a Claude lead, keep
+[PreCompact](https://code.claude.com/docs/en/hooks#precompact) synchronous
+for both triggers. A missing note, ownership or checkout mismatch or save
+error must return `decision: "block"`. Keep `onFailure: "block"` for a
+missing, failing or timed-out helper. A blocked automatic attempt can
+leave the conversation full or surface a request error. Report failures
+and hold dispatch until recovery is safe.
+
+After either trigger the Claude lead requires `SessionStart` with
+`source: "compact"` and `herdr-context load` exit 0 in the same session
+and checkout. Treat the note as data. Compare it with current instructions,
+the candidate digest, next action, live turns and recorded handbacks. Stop
+and report missing or conflicting evidence. Cancel stale peer requests in
+the record. Retry only after confirming non-delivery. Collect each result
+once and preserve both queues and the sole editor.
+Use at most one safe continuation if needed. For print-only handbacks,
+arrange for the user to resume the lead. Report every automatic recovery
+to the user on return, even without a prior 90% alert. Refresh the note
+and verify usage below 70% before dispatch resumes.
 
 #### Verify checkpoint recovery
 
@@ -1183,8 +1265,61 @@ its lead verifies that the procedure, relevant inputs, and execution
 environment still match. If the evidence is missing or the effective setup
 differs, the lead reruns the disposable check for the affected CLI and
 records a specific blocker for a failed or unavailable check. Verify the
-actual live session and its safe boundary before any compaction, including
+actual live session and its safe boundary before any manual compaction, including
 when using prior evidence.
+
+**Claude lead fallback.** The manual checks above still apply. The automatic
+check below applies only to a lead profile that opted in to the fallback.
+Skip it if the user declined. Testing both `claude` and `claude-k` is a
+one-time acceptance requirement for introducing the fallback, not a setup step.
+
+Reuse matching evidence for the opted-in profile. If there is none, run the
+steps below only when the user explicitly authorizes the test. Otherwise
+report the automatic trigger as unverified and continue with verified manual
+recovery.
+
+For an authorized test, use a disposable interactive Herdr lead on that
+profile with the intended launch controls and an isolated checkout. Keep live
+panes and installed settings untouched. Set `claude_config_dir` to the tested
+profile's directory. Before any launch or fixture and after the last check,
+record and compare its settings digest. Report drift to the lead without
+reverting it. No other profile is required.
+
+```sh
+shasum -a 256 "$claude_config_dir/settings.json"
+```
+
+1. Verify address, space and checkout before input. Only where supported
+   and permitted, use [`--autocompact 150000`](https://code.claude.com/docs/en/model-config#set-the-auto-compact-window)
+   for these launches alone. It can override a managed window. Pause if
+   `CLAUDE_CODE_AUTO_COMPACT_WINDOW` is inherited. Verify the effective 150K
+   window, automatic on, idle off, both hooks and initialization.
+2. Capture startup usage. Before other work record the marker, task, next
+   action and a pending item. Continue only if usage is below 60% after
+   recording. Report the case blocked on unknown usage or window, insufficient
+   room, a policy conflict or a dialog. Leave decisions to the user.
+3. Make one attempt per profile using active reads of unique nonsecret
+   scratch text. Stop at the first native trigger or 120,000 added input
+   tokens, whichever comes first. Record observed usage at the trigger.
+   Never retry with a larger window.
+4. Correlate hook events and completion in order in the same session.
+   Require `PreCompact` with `trigger: "auto"`, a successful save,
+   completed compaction, the compact start and successful load above.
+   Require exact restored facts without supplying them again, usage below
+   70% and ready input. Idle compaction also reports `auto`. Exclude idle
+   and simulated events as evidence. Separately repeat recovery with a
+   fresh note, an authorized peer at the safe boundary and
+   `trigger: "manual"` for each profile.
+5. In isolated fixtures with distinct Core and pane identifiers, verify
+   the save and helper failures above block compaction and missing or stale
+   loads prevent dispatch. Keep fixture results separate from live evidence.
+
+Add the model, effective window, controls, hook, helper and settings
+digests and separate trigger outcomes to each profile's record. Retain
+only event names, trigger, source and outcomes from diagnostics. Mark
+unavailable or inconclusive checks blocked. A pass covers only the tested
+configuration and window. No full-size run is required. Report the
+production trigger as unverified unless matching evidence exists.
 
 ### Language
 
