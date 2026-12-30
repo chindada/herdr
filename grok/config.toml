@@ -1,0 +1,12 @@
+[mcp_servers.context7]
+url = "https://mcp.context7.com/mcp"
+headers = { CONTEXT7_API_KEY = "${CONTEXT7_API_KEY:-}" }
+
+[ui.status_line]
+type = "command"
+command = "~/.claude/herdr-statusline.sh"
+
+# Herdr's Claude Code hooks use a field Grok reports as an error.
+# hooks/herdr-context.json replaces them.
+[compat.claude]
+hooks = false

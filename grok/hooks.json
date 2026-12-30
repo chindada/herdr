@@ -1,0 +1,26 @@
+{
+  "hooks": {
+    "PreCompact": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "if [ -n \"${HC_TERMINAL_ID:-}\" ]; then { \"$HOME/.local/bin/herdr-context\" save claude || echo 'The Herdr checkpoint helper is missing or failed.'; } | { ! grep . >&2; }; fi",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "if [ -n \"${HC_TERMINAL_ID:-}\" ]; then \"$HOME/.local/bin/herdr-context\" start; fi",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}

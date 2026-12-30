@@ -12,6 +12,7 @@ through delivery.
   for a Codex or Claude lead.
 - [Set up Codex](codex/README.md) for the base setup or an optional work profile.
 - [Set up Claude Code](claude/README.md) for `claude` or `claude-k`.
+- [Set up Grok Build](grok/README.md) to use it on its own in a Herdr pane.
 
 On macOS, follow the steps below.
 
