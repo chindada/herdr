@@ -866,6 +866,12 @@ archive, its digest, and the extracted path. Use the deletion list from its
 verified metadata. Verify the digest before and after inspection. Run checks
 that need to write in an authorized location outside the frozen copy.
 
+Keep shared candidate trees frozen through the gate. When the gate passes
+or the task is cancelled or replaced first, the lead follows the
+[handback cleanup rule](#reports-and-stalled-work) for its own copies,
+including trees it extracted. Keep an extraction needed for a commit
+until that step ends.
+
 Compute the digest like this, where `candidate_archive` is the absolute path
 of the finished archive.
 
@@ -924,16 +930,11 @@ by subcommand, and
 require approval. Keep the wrappers required by
 [Launch preflight](#launch-preflight) and [Add a member](#add-a-member).
 
-Run useful checks separately from optional `rm` or `rmdir` cleanup, and defer
-cleanup that needs approval. For example, a nested shell that bundles both can
-stop with "This shell -c script runs rm and could not be checked". Respect a
-block or a declined prompt. Leave the scratch in place and continue with
-permitted, independent checks. Do not reword or retry the command to get
-around the decision.
-
-Report the warning and the affected command with secrets omitted. Follow the
-cleanup rule in [Reports and stalled work](#reports-and-stalled-work) and
-continue permitted work. Never bypass a control or force execution.
+Keep useful checks separate from cleanup. After a block or refusal,
+follow [handback cleanup](#reports-and-stalled-work) and continue
+permitted work. Report any warning and the affected command with secrets
+omitted. Do not reword or retry the command to bypass a control or force
+execution.
 
 When a Claude Code shell safety prompt blocks a member, the lead assists,
 whichever CLI the lead runs. A Claude lead on `claude` or `claude-k` can also
@@ -980,6 +981,37 @@ checks the final delta. Reuse accepted evidence when the relevant inputs
 still match, and attribute it to the member and CLI that produced it. The
 commit procedure still needs separate user authorization.
 
+After writing the report and before sending or printing the handback,
+remove only repository copies, build output, downloads and scratch you
+created for this assignment and have finished using. This includes
+read-only reviews. The checkout and shared candidate stay read-only
+during review. Keep the report, candidate archive, changes awaiting
+handoff, anything still in use and any copy the very next step needs.
+If unsure about use, keep the copy. Preserve only the cited evidence
+files at the paths in the report and remove the rest of the finished
+copy or build output.
+
+The lead records kept copies in the task record and notifies the creator
+when the next step finishes or is cancelled, or the reason to keep a copy
+otherwise ends. Only the creator removes it and reports the result,
+without a new assignment or rotation change. Respect continued use and
+any refusal. If the creator's session has ended, the lead reports the
+path and size to the user for a decision. No other member deletes it.
+
+Use small, non-destructive checks in fresh scratch you control. Run each
+deletion alone with literal absolute paths, separate from checks. In your
+own finished read-only extraction, first make only the directories you
+need to clean writable, including any that hold cited files. Leave file
+modes unchanged because other copies may share hard-linked files.
+
+Never bypass a control. After a denial, leave the remaining paths in
+place and report them and the reason. The refusal stands. Run any useful
+check that is permitted on its own, continue independent work and report
+a blocker when no permitted path remains. Only the user answers a safety
+prompt. While a cleanup prompt is open, the lead tells the user, uses
+the finished report as the handback so the gate can proceed and collects
+the cleanup result after the user answers.
+
 The member checks their own context before sending. The lead checks their
 own on receipt. Use the read methods under
 [Context checkpoints](#context-checkpoints).
@@ -988,25 +1020,22 @@ Check the lead's status and visible input under
 [Prepare team communication](#prepare-team-communication). When safe,
 send the verified lead a short `hc` handback in Taiwan Traditional Chinese
 with the outcome or verdict, absolute report path, candidate SHA-256 when
-applicable, and any decision or blocker that needs the lead. If no durable
-writable location is available, deliver the English report with the same
-required fields through an authorized channel. Print the handback or report
-in the pane when that is the agreed return path or a send is unsafe.
+applicable, and any decision or blocker that needs the lead. Say how much
+you removed, even if zero, what you kept and why. Name any paths blocked
+or kept because use is uncertain. If no durable writable location is
+available, deliver the complete English report through an authorized
+channel. Print the handback or report in the pane when that is the agreed
+return path or a send is unsafe.
 
 ```zsh
 hc send -- "$lead" \
-  '候選 SHA-256 <sha256>。檢查通過，無待決事項。報告 /path/to/report.md。'
+  '候選 SHA-256 <sha256>。檢查通過。報告 /path/to/report.md。
+已清除 2 GB，保留 /tmp/copy 供下一步驗證。'
 ```
 
 Read the screen when status is blocked, null, or unexpected. Preserve the
 member's session and bring genuine startup trust dialogs or other decisions to
 the user. Leave each prompt for the user unless they authorize a response.
-
-Use small, non-destructive checks in fresh scratch you control. Run useful
-checks separately from cleanup and leave scratch in place when it can wait.
-If an avoidable command such as bundled cleanup prompts or is declined, honor
-the decision and try a permitted way to run the useful check. Continue independent
-work and report a blocker when no permitted path remains.
 
 ### Context checkpoints
 
