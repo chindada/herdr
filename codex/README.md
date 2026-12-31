@@ -306,6 +306,20 @@ codex plugin marketplace add flutter/agent-plugins
 codex plugin add dart-flutter@dart-flutter
 ```
 
+The `playwright-cli` skill teaches Codex to control a browser from the
+shell. First install or update the command with the npm step in the
+[Claude Code guide](../claude/README.md#playwright-command-and-skill). Skip
+the two Claude skill steps there. The browser and output notes apply to
+Codex too. After each install or update of the command, run this once.
+
+```zsh
+playwright-cli install --skills=agents --global
+```
+
+It writes to `$HOME/.agents/skills`, which the default, `work` and `review`
+profiles share.
+[Codex skills guide](https://learn.chatgpt.com/docs/build-skills)
+
 ## Status line
 
 Use `/statusline` in Codex to choose the built-in footer items. Codex also

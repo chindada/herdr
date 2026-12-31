@@ -466,6 +466,64 @@ claude-k plugin install dart-flutter@dart-flutter
 claude-k plugin install typesafe@typesafe-ai
 ```
 
+### Playwright command and skill
+
+[`playwright-cli`](https://github.com/microsoft/playwright-cli) controls a
+browser from the shell, and its skill teaches an agent to use it. The
+Playwright plugin above is a separate MCP server with its own tools. You
+can install both.
+
+Install or update the command. Claude Code and Codex share it.
+
+```sh
+npm install -g @playwright/cli@latest
+```
+
+Then install the skill. Reinstall it after every update without waiting
+for a warning. The command checks only the current folder and can miss
+the copy in your home folder. For Codex, use the skill step in the
+[Codex guide](../codex/README.md#optional-skills-and-plugins) and continue
+below with the browser. For Claude Code, run this command.
+
+```sh
+playwright-cli install --skills=claude --global
+```
+
+Keep both options. The default target differs between versions, and without
+`--global` the installer changes the current project. The command above
+writes the skill to `~/.claude/skills` even when `CLAUDE_CONFIG_DIR` is set.
+For `claude-k`, copy the skill after each install or update.
+
+```sh
+mkdir -p "$HOME/.claude-k/skills/playwright-cli" &&
+  cp -R "$HOME/.claude/skills/playwright-cli/." "$HOME/.claude-k/skills/playwright-cli/"
+```
+
+Both steps can leave files that a newer version no longer has.
+
+By default, `playwright-cli open` uses your installed Google Chrome. Prefer
+Playwright's own build, which is separate from it.
+
+```sh
+playwright-cli open --browser=chromium
+```
+
+If the command says that `chrome-for-testing` is not installed, install it.
+`chromium` is the same build.
+
+Installing it can remove browser builds that no known Playwright
+installation uses. To keep them, put `PLAYWRIGHT_SKIP_BROWSER_GC=1` in
+front of the command below.
+[Playwright browser removal](https://playwright.dev/docs/browsers#stale-browser-removal)
+
+```sh
+playwright-cli install-browser chromium
+```
+
+By default, the output goes to `.playwright-cli/` in the folder where you
+opened the browser. That folder has its own `.gitignore`, so Git ignores the
+output.
+
 ## 7. Sign in and verify
 
 Follow the [shared Herdr launch preflight](../HERDR.md#launch-preflight)
