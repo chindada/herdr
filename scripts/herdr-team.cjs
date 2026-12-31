@@ -240,26 +240,46 @@ function serverRequirements(servers, stdioOnly, root) {
   return { commands, names };
 }
 
-// Design: list one installed Claude plugin's LSP and MCP requirements.
-// Implementation: manifest fields may hold a map or a path relative to the
-// plugin; the root .mcp.json holds mcpServers or a bare map. Example:
+// Design: merge one kind of plugin server in Claude Code's load order, so a
+// replaced definition is neither validated nor required. Implementation: the
+// optional root file comes first, then each declared map or path in order, and
+// a later name wins. A declared file must exist; an https:// MCP bundle has no
+// local file to read. Example: pluginServers("/p", "mcpServers", ".mcp.json",
+// [{y: {command: "npx"}}]) returns that y even if /p/.mcp.json defines one too.
+function pluginServers(installPath, field, rootFile, declared) {
+  // Remove the outer key of a wrapped file, e.g. {mcpServers: {y: {...}}} gives
+  // {y: {...}}. In an MCP file that key is always the wrapper, so {mcpServers:
+  // {command: "npx"}} has no server name and is rejected later. An LSP file can
+  // also use the key as a server name. A string command marks that server, e.g.
+  // {lspServers: {command: "npx"}}; a wrapped server named command is an object.
+  const unwrap = (servers) => {
+    const value = servers?.[field];
+    const bareServer = field === "lspServers" && isText(value?.command);
+    return isMap(value) && !bareServer ? value : servers;
+  };
+  const root = readJsonFile(path.join(installPath, rootFile));
+  const maps = root === undefined ? [] : [unwrap(root)];
+  // flat() turns a single entry or an array into one list, but a nested array
+  // stays an array and is rejected below, e.g. [[{x: {...}}]].
+  for (const entry of declared === undefined ? [] : [declared].flat()) {
+    if (field === "mcpServers" && isText(entry) && entry.startsWith("https://")) continue;
+    maps.push(isText(entry) ? unwrap(readJsonFile(path.resolve(installPath, entry))) : entry);
+  }
+  if (!maps.every(isMap)) throw new Error("Missing or malformed server map");
+  return Object.assign({}, ...maps);
+}
+
+// Design: list one installed Claude plugin's effective LSP and MCP
+// requirements. Implementation: merge each kind on its own, so an LSP and an
+// MCP server may share a name, then check each merged map once. Example:
 // pluginRequirements("/p") returns {commands: ["pyright-langserver"],
 // names: []} for a pyright plugin.
 function pluginRequirements(installPath) {
   const manifest = readJsonFile(path.join(installPath, ".claude-plugin/plugin.json")) ?? {};
   if (!isMap(manifest)) throw new Error("Malformed plugin manifest");
-  const sets = [];
-  for (const field of ["lspServers", "mcpServers"]) {
-    let servers = manifest[field];
-    if (servers === undefined) continue;
-    if (typeof servers === "string") {
-      servers = readJsonFile(path.resolve(installPath, servers)) ?? {};
-      if (isMap(servers[field])) servers = servers[field];
-    }
-    sets.push(serverRequirements(servers, field === "mcpServers", installPath));
-  }
-  const mcp = readJsonFile(path.join(installPath, ".mcp.json"));
-  if (mcp !== undefined) sets.push(serverRequirements(isMap(mcp?.mcpServers) ? mcp.mcpServers : mcp, true, installPath));
+  const lsp = pluginServers(installPath, "lspServers", ".lsp.json", manifest.lspServers);
+  const mcp = pluginServers(installPath, "mcpServers", ".mcp.json", manifest.mcpServers);
+  const sets = [serverRequirements(lsp, false, installPath), serverRequirements(mcp, true, installPath)];
   return { commands: sets.flatMap((set) => set.commands), names: sets.flatMap((set) => set.names) };
 }
 

@@ -187,8 +187,11 @@ On first use, the operator verifies and trusts both Codex hooks in
 `/hooks`. If `SessionStart` was untrusted when the session started, start
 fresh after trust and record its task. Before relying on compaction, use
 matching disposable recovery evidence or have the lead verify that the
-same-route hooks save and restore the checkpoint. Follow the guide for
-the 60% note refresh and 80% safe stop and compaction.
+same-route hooks save and restore the checkpoint. Codex leads and all
+members follow the guide for the 60% note refresh and 80% safe stop and
+compaction. A Claude lead follows the
+[lead context thresholds](../HERDR.md#lead-context-thresholds) instead. It
+asks a peer to compact at 70% and suspends new dispatch at 80%.
 
 Use the [three verification levels](../HERDR.md#three-levels-of-verification)
 to record environment preflight, live tool discovery, and read-only tool

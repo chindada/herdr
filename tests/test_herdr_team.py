@@ -439,6 +439,70 @@ class Preflight(Base):
             (self.cbin / "jq").unlink()
             self.assertIn("jq", self.preflight(profile="claude", status=1))
 
+    def test_plugin_servers(self):
+        """Check effective servers by running preflight on each manifest and its files.
+
+        For example, a later definition using npx can replace a missing tool.
+        """
+        def lsp(command, name="x"):
+            """Map a name to a Python LSP command, e.g. lsp("npx", "lspServers") tests a bare name."""
+            return {name: {"command": command, "extensionToLanguage": {".py": "python"}}}
+
+        def mcp(command, name="y"):
+            """Give a stale MCP command an unset variable to catch incomplete replacement.
+
+            For example, mcp("npx") replacing mcp("gone") must drop the STALE_X requirement.
+            """
+            return {name: {"command": command, "env": {"X": "${STALE_X}"} if command == "gone" else {}}}
+
+        cases = [
+            # (expected text or "" for a verified route, manifest, files in the plugin root)
+            ("missing tool gone", {}, {".lsp.json": lsp("gone")}),
+            ("", {}, {".lsp.json": lsp("npx")}),
+            ("", {"lspServers": "./.lsp.json"}, {".lsp.json": lsp("npx")}),
+            ("p@m", {}, {".lsp.json": []}),
+            ("p@m", {"lspServers": "./s.json"}, {}),
+            ("p@m", {"mcpServers": "./s.json"}, {}),
+            ("", {"lspServers": "./s.json"}, {"s.json": {"lspServers": lsp("npx")}}),
+            ("", {"mcpServers": "./s.json"}, {"s.json": {"mcpServers": mcp("npx")}}),
+            # An LSP file is a bare map, so a server can share the wrapper's name.
+            ("", {}, {".lsp.json": lsp("npx", "lspServers")}),
+            ("missing tool gone", {}, {".lsp.json": lsp("gone", "lspServers")}),
+            ("", {"lspServers": "./s.json"}, {"s.json": lsp("npx", "lspServers")}),
+            ("missing tool gone", {"lspServers": "./s.json"}, {"s.json": lsp("gone", "lspServers")}),
+            ("", {"lspServers": lsp("npx", "lspServers")}, {".lsp.json": lsp("gone", "lspServers")}),
+            ("missing tool gone", {"lspServers": lsp("gone", "lspServers")},
+             {".lsp.json": lsp("npx", "lspServers")}),
+            # In an MCP file that key is always the wrapper, so the server name is missing.
+            ("p@m", {}, {".mcp.json": mcp("npx", "mcpServers")}),
+            ("p@m", {"mcpServers": "./s.json"}, {"s.json": mcp("gone", "mcpServers")}),
+            ("p@m", {}, {".mcp.json": {"mcpServers": {"type": "http", "url": "https://example.invalid/mcp"}}}),
+            # In a wrapper, even command and type can be server names.
+            ("", {}, {".lsp.json": {"lspServers": lsp("npx", "command")}}),
+            ("", {}, {".mcp.json": {"mcpServers": mcp("npx", "type")}}),
+            ("p@m", {"mcpServers": [mcp("npx"), "./s.json"]}, {}),
+            ("", {"mcpServers": "https://example.invalid/s.mcpb"}, {}),
+            ("p@m", {"lspServers": "https://example.invalid/s.json"}, {}),
+            ("p@m", {"mcpServers": "http://example.invalid/s.mcpb"}, {}),
+            ("", {"lspServers": [lsp("npx")]}, {}),
+            ("", {"mcpServers": [mcp("npx")]}, {}),
+            ("missing tool gone", {"lspServers": ["./s.json", lsp("npx", "z")]}, {"s.json": lsp("gone")}),
+            ("p@m", {"lspServers": [[lsp("npx")]]}, {}),
+            ("", {"mcpServers": mcp("npx")}, {".mcp.json": {"mcpServers": mcp("gone")}}),
+            ("", {"mcpServers": mcp("npx")}, {".mcp.json": mcp("gone")}),
+            ("", {"mcpServers": [mcp("gone"), mcp("npx")]}, {}),
+            ("", {"lspServers": lsp("npx")}, {".lsp.json": lsp("gone")}),
+            ("missing tool gone", {"mcpServers": mcp("gone")}, {".mcp.json": mcp("npx")}),
+            ("missing tool gone", {"mcpServers": mcp("npx")}, {".mcp.json": mcp("gone", "other")}),
+            ("missing tool gone", {"mcpServers": mcp("npx")}, {".lsp.json": lsp("gone", "y")}),
+        ]
+        for expected, plugin, files in cases:
+            with self.subTest(expected=expected, plugin=plugin, files=files):
+                self.write_configs(settings={"enabledPlugins": {"p@m": True}}, plugin=plugin)
+                for name, data in files.items():
+                    (self.plug / name).write_text(json.dumps(data))
+                self.assertIn(expected, self.preflight(profile="claude", status=1 if expected else 0))
+
     def test_keys(self):
         """Public Context7 passes; a required key must be set and is never printed."""
         shutil.copyfile(ROOT / "codex/config.toml", self.home / ".codex/config.toml")

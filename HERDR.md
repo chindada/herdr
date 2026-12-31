@@ -193,6 +193,11 @@ route. Environment values are passed as `env` after the `herdr-member`
 sentinel. `--require` and `--require-env` add task tools and credentials,
 and enabled plugin placeholders such as `${API_KEY}` are required too.
 
+`--login-shell` sets the shell for the login attempt as an absolute path.
+The default is `/bin/zsh`. If your tools are set up only for Bash login
+shells, as in the [Ubuntu guide](docs/ubuntu-team-setup.md#check-the-bare-core-and-the-selected-login-route),
+pass `--login-shell /bin/bash`.
+
 Exit 0 prints the verified route as JSON arrays: the wrapper, `cli_args`
 such as `--profile work` or `--settings`, and environment `overrides`. It
 also lists each checked credential as set, unset or public-only, without
@@ -1077,12 +1082,14 @@ the user. Leave each prompt for the user unless they authorize a response.
 
 ### Context checkpoints
 
-Checkpoint use requires the shared helper and the CLI's hooks. Install the
-helper from the Herdr source checkout. Run the same command after updating it.
+Checkpoint use requires the shared helper and the CLI's hooks. Run these
+commands from the root of the Herdr source checkout to install the helper
+in `~/.local/bin`. If `herdr_source` already points to that checkout's
+absolute path, you can run them from another folder. Repeat after updates.
 
 ```zsh
-mkdir -p "$HOME/.local/bin"
-install -m 0755 "$herdr_source/scripts/herdr-context.cjs" "$HOME/.local/bin/herdr-context"
+mkdir -p "$HOME/.local/bin" &&
+  install -m 0755 "${herdr_source:-.}/scripts/herdr-context.cjs" "$HOME/.local/bin/herdr-context"
 ```
 
 Enable the hooks in the [Codex guide](codex/README.md#context-checkpoints),
