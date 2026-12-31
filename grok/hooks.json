@@ -21,6 +21,39 @@
           }
         ]
       }
+    ],
+    "PostCompact": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "if [ -n \"${HC_TERMINAL_ID:-}\" ]; then \"$HOME/.local/bin/herdr-context\" compacted; fi",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "if [ -n \"${HC_TERMINAL_ID:-}\" ]; then\n  core=\n  if [ -n \"${HC_SESSION:-}\" ]; then\n    core=$(printf '%s' \"${HC_SESSION:-}\" | shasum -a 256 | cut -d ' ' -f 1)\n    [ -n \"${core:-}\" ] || exit 1\n  fi\n  if [ -e \"/tmp/herdr-context-$(id -u)/compacted-${core:-}-${HC_TERMINAL_ID:-}\" ]; then\n    \"$HOME/.local/bin/herdr-context\" remind\n  fi\nfi",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "PostToolUseFailure": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "if [ -n \"${HC_TERMINAL_ID:-}\" ]; then\n  core=\n  if [ -n \"${HC_SESSION:-}\" ]; then\n    core=$(printf '%s' \"${HC_SESSION:-}\" | shasum -a 256 | cut -d ' ' -f 1)\n    [ -n \"${core:-}\" ] || exit 1\n  fi\n  if [ -e \"/tmp/herdr-context-$(id -u)/compacted-${core:-}-${HC_TERMINAL_ID:-}\" ]; then\n    \"$HOME/.local/bin/herdr-context\" remind\n  fi\nfi",
+            "timeout": 5
+          }
+        ]
+      }
     ]
   }
 }

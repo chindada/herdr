@@ -97,9 +97,9 @@ class Base(unittest.TestCase):
                                                   {"pane": "p2", "terminal": "t2"}]}]}]}
         self.app_status = {"space": "sp1", "tab": "tb1", "focused_pane": "p1"}
 
-    def target_args(self, checkout=None):
-        """Return the target flags, e.g. --checkout through the symlink."""
-        return ["--lead", "t1", "--cli", "codex", "--checkout", str(checkout or self.link),
+    def target_args(self, checkout=None, cli="codex"):
+        """Vary the lead independently of the profile, e.g. --cli grok with a Codex member."""
+        return ["--lead", "t1", "--cli", cli, "--checkout", str(checkout or self.link),
                 "--space", "sp1"]
 
     def run_helper(self, *args, status=0, lead="t1"):
@@ -148,6 +148,24 @@ class Target(Base):
         self.app_status["space"] = "sp9"
         self.assertIn("[Warn] The window shows space sp9", self.check())
 
+    def test_grok(self):
+        """Pair each Grok binary name with independent status evidence, including no status."""
+        args = self.target_args(cli="grok")
+        for name in ("grok", "grok-macos-aarch64", "agent-host", "agent-host-2.0.31-macos-aarch64"):
+            with self.subTest(name=name):
+                self.hc_get["foreground"]["name"] = name
+                self.hc_get.pop("status", None)
+                self.assertIn("The lead reports program none, not grok.", self.check(*args, status=1))
+                self.hc_get["status"] = {"app": "claude-code"}
+                self.assertIn("The lead reports program claude-code, not grok.", self.check(*args, status=1))
+                self.hc_get["status"] = {"app": "grok"}
+                self.assertIn(f"runs grok ({name}) in {self.repo}", self.check(*args))
+        self.assertIn("not codex.", self.check(status=1))
+        for name in ("claude", "grokker", "agent-hosting"):
+            with self.subTest(name=name):
+                self.hc_get["foreground"]["name"] = name
+                self.assertIn(f"The lead's foreground CLI is {name}, not grok.", self.check(*args, status=1))
+
     def test_failures(self):
         """Each incomplete or conflicting fact fails before any probe, e.g. state finished."""
         def edit(fixture, change):
@@ -195,10 +213,11 @@ class Target(Base):
             self.assertIn("same directory", self.check(*self.target_args(self.root / "Repo"), status=1))
 
     def test_usage(self):
-        """Missing or relative flags and unknown subcommands exit 2."""
+        """Reject bad arguments before probes, e.g. --cli other exits 2 with the CLI list."""
         self.run_helper("target", "--lead", "t1", status=2)
         self.run_helper("target", *self.target_args("repo"), status=2)
         self.run_helper("other", status=2)
+        self.assertIn("--cli must be codex, claude or grok.", self.check(*self.target_args(cli="other"), status=2))
 
 
 LOGIN = r'''#!/bin/sh
@@ -272,14 +291,14 @@ class Preflight(Base):
         if mcp is not None:
             (self.plug / ".mcp.json").write_text(mcp)
 
-    def preflight(self, *extra, profile="codex", status=0, run_path=None):
-        """Run preflight with the stub routes, e.g. codex with --pty."""
+    def preflight(self, *extra, profile="codex", status=0, run_path=None, cli="codex"):
+        """Run the stub routes for a lead and a member, e.g. Grok checking Claude."""
         (self.home / "core-path").write_text(self.core_path)
         (self.home / "core-exports.json").write_text(json.dumps(self.exports))
         (self.home / "run-path").unlink(missing_ok=True)
         if run_path:
             (self.home / "run-path").write_text(run_path)
-        return self.run_helper("preflight", *self.target_args(), "--source", str(ROOT),
+        return self.run_helper("preflight", *self.target_args(cli=cli), "--source", str(ROOT),
                                "--profile", profile, "--login-shell", str(self.login), *extra,
                                status=status)
 
@@ -319,6 +338,18 @@ class Preflight(Base):
                 self.assertEqual(len(routes), 2)
                 self.assertEqual(routes[0], ["hc", "exec", "--cwd", str(self.repo), "--timeout", "30", "--",
                                              "/usr/bin/env", *pairs, checker, *tail])
+
+    def test_grok_lead(self):
+        """A Grok lead can verify both member profiles, but --profile grok is invalid."""
+        self.hc_get["foreground"]["name"] = "agent-host-2.0.31-macos-aarch64"
+        self.hc_get["status"] = {"app": "grok"}
+        for profile in ("codex", "claude"):
+            with self.subTest(profile=profile):
+                output = self.preflight(cli="grok", profile=profile)
+                self.assertIn("Verified route: direct", output)
+                self.assertIn(f"profile={profile}", output)
+        self.preflight(cli="grok", profile="grok", status=2)
+        self.assertEqual(self.calls(), [])
 
     def test_login_recovery(self):
         """A tool only on the login PATH verifies through login exec and PTY."""

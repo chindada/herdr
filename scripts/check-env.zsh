@@ -3,12 +3,12 @@
 set +x +v
 
 usage() {
-  printf '%s\n' 'Usage: scripts/check-env.zsh codex [--profile NAME] | claude | claude-k' >&2
+  printf '%s\n' 'Usage: scripts/check-env.zsh codex [--profile NAME] | grok | claude | claude-k' >&2
   exit 2
 }
 
 case "$#:${1-}" in
-  1:codex|1:claude|1:claude-k) ;;
+  1:codex|1:grok|1:claude|1:claude-k) ;;
   3:codex)
     [ "$2" = --profile ] || usage
     case "$3" in
@@ -48,7 +48,7 @@ check_file() {
 # without printing its value. A missing awk is its own failure, distinct from
 # an unset variable.
 # Implementation: awk is resolved on PATH once; ENVIRON reads only exported
-# variables. Only the Codex parser can prefix a validated name with ? to
+# variables. Only the Codex and Grok parsers can prefix a validated name with ? to
 # allow a public lookup, e.g. ?CONTEXT7_API_KEY.
 # Example: check_mcp_environment 'CONTEXT7_API_KEY' prints
 # "[OK] CONTEXT7_API_KEY is exported and nonempty" or an unset error.
@@ -78,7 +78,7 @@ check_mcp_environment() {
   done
 }
 
-# Design: run the TOML companion with a Python 3.11+ interpreter. Prefer the
+# Design: run either TOML companion with a Python 3.11+ interpreter. Prefer the
 # interpreter uv finds offline, and fall back to python3 when uv is absent or
 # its interpreter cannot run the script. Missing uv is reported separately by
 # the required-tool loop, not here.
@@ -129,6 +129,28 @@ check_codex_config() {
     case "$?" in
       3) note 'Skipped TOML and MCP credential checks. They require Python 3.11 or later with tomllib, found through uv or python3.' ;;
       *) fail "Could not parse the selected Codex TOML or combined MCP settings in $*" ;;
+    esac
+  fi
+}
+
+# Check Grok's own file without loading managed or project settings. Report a
+# missing checker independently of a missing file. For example, with the shipped
+# template, the parser returns ?CONTEXT7_API_KEY for check_mcp_environment.
+check_grok_config() {
+  grok_companion="${script_dir}/check-grok-config.py"
+  if [ ! -f "${grok_companion}" ] || [ ! -r "${grok_companion}" ]; then
+    fail "Missing or unreadable Grok checker companion ${grok_companion}. Run check-env.zsh by its path inside the Herdr scripts directory."
+    check_file "$1"
+    return
+  fi
+  check_file "$1" || return
+  if grok_variables=$(codex_mcp_variables "${grok_companion}" "$1" 2>/dev/null); then
+    ok 'Checked Grok TOML syntax and basic MCP fields'
+    check_mcp_environment "${grok_variables}"
+  else
+    case "$?" in
+      3) note 'Skipped TOML and MCP credential checks. They require Python 3.11 or later with tomllib, found through uv or python3.' ;;
+      *) fail "Could not parse the Grok TOML or MCP settings in $1" ;;
     esac
   fi
 }
@@ -263,6 +285,32 @@ if [ "${target}" = codex ]; then
   fi
   if ! command -v adb >/dev/null; then
     note 'The optional Android MCP server needs adb on PATH.'
+  fi
+elif [ "${target}" = grok ]; then
+  # Keep version discovery outside the real Grok home. Compare hooks as bytes
+  # so an old two-event installation fails even when its JSON is valid.
+  if ! command -v grok >/dev/null; then
+    fail 'grok is missing from PATH'
+  elif grok_version=$(unset HC_TERMINAL_ID &&
+      GROK_HOME=/dev/null grok --version 2>/dev/null) && [ -n "${grok_version}" ]; then
+    ok "${grok_version}"
+  else
+    fail 'Could not determine the Grok Build version'
+  fi
+  grok_dir=${GROK_HOME:-${HOME}/.grok}
+  check_grok_config "${grok_dir}/config.toml"
+  grok_hooks="${grok_dir}/hooks/herdr-context.json"
+  grok_source="${script_dir}/../grok/hooks.json"
+  if ! command -v cmp >/dev/null; then
+    fail 'cmp is missing from PATH, so the Grok hooks could not be compared with their source.'
+  elif [ -f "${grok_hooks}" ] && [ -f "${grok_source}" ] && cmp -s "${grok_hooks}" "${grok_source}"; then
+    ok "Grok hooks at ${grok_hooks} match ${grok_source}"
+  else
+    fail "The Grok hooks at ${grok_hooks} are missing or differ from ${grok_source}. Compare them and install the current file."
+  fi
+  grok_footer="${HOME}/.claude/herdr-statusline.sh"
+  if ! command -v jq >/dev/null || [ ! -f "${grok_footer}" ] || [ ! -x "${grok_footer}" ]; then
+    note "The footer cannot show context use. It needs jq and an executable ${grok_footer}."
   fi
 else
   claude_config_dir="${HOME}/.${target}"

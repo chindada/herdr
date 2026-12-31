@@ -9,10 +9,10 @@ through delivery.
 
 - [Set up a Herdr team on Ubuntu](docs/ubuntu-team-setup.md).
 - [Lead a team in Herdr](HERDR.md#starter-prompt) with a copyable starter prompt
-  for a Codex or Claude lead.
+  for a Codex, Claude or Grok lead.
 - [Set up Codex](codex/README.md) for the base setup or an optional work profile.
 - [Set up Claude Code](claude/README.md) for `claude` or `claude-k`.
-- [Set up Grok Build](grok/README.md) to use it on its own in a Herdr pane.
+- [Set up Grok Build](grok/README.md) to use it on its own or as a team lead.
 
 On macOS, follow the steps below.
 
@@ -26,8 +26,9 @@ On macOS, follow the steps below.
 
 2. Install any missing [shared prerequisites](#prerequisites). Open a zsh
    pane in Herdr and change to the Herdr source checkout for template setup.
-3. Follow the setup guide for one or both tools to install, configure, and
-   sign in. Export the MCP credentials you need in the pane that will run the
+3. Follow the setup guide for each tool you will use to install, configure,
+   and sign in. A Grok lead needs all three: Grok, Codex, and Claude Code.
+   Export the MCP credentials you need in the pane that will run the
    tool. Each terminal started by `hc run` has its own environment.
    Install the [context checkpoint helper](HERDR.md#context-checkpoints)
    and enable its hooks for each CLI on the team.
@@ -36,8 +37,9 @@ On macOS, follow the steps below.
    [environment check](#environment-check), then
    [launch from the same pane](HERDR.md#quick-start) and verify the required
    MCP connections.
-5. Paste the matching starter prompt into the running lead's pane. Edit the
-   roster to authorize the roles and launch commands you want. The lead reuses
+5. Paste the matching starter prompt into the running lead's pane. For a
+   Codex or Claude lead, edit the roster to authorize the roles and launch
+   commands you want. A Grok lead's roster is fixed. The lead reuses
    compatible live members, creates missing members, and verifies READY
    and the requested layout. Paste it on its own to set up the team and
    leave it on standby, or append a task and follow
@@ -131,11 +133,12 @@ different shell or wrapper. [Herdr launch rules](HERDR.md#launch-rules)
 "$herdr_source/scripts/check-env.zsh" codex --profile work
 "$herdr_source/scripts/check-env.zsh" claude
 "$herdr_source/scripts/check-env.zsh" claude-k
+"$herdr_source/scripts/check-env.zsh" grok
 ```
 
-After the check passes, launch the tool in that pane and use `/mcp` to check
-its connections. Call one read-only tool from each MCP server you plan to
-use to verify its credentials and permissions.
+After the check passes, launch the tool in that pane and use `/mcp`, or
+`/mcps` in Grok, to check its connections. Call one read-only tool from each
+MCP server you plan to use to verify its credentials and permissions.
 
 The check runs offline and reads configuration without modifying it. It checks
 required commands, reports installed versions, and checks configuration paths.
@@ -148,10 +151,15 @@ It uses `CODEX_HOME` or the default path for Codex and `~/.claude` or
 named user files. Full Codex configuration, including trusted project
 settings, is checked separately by the tool's own commands.
 
-The Codex check first uses `uv` to find an installed Python 3.11 or later, then
-tries `python3` on `PATH` if needed. The TOML parser requires `tomllib`.
-The `uv` probe runs offline with downloads disabled and uses temporary storage
-instead of the persistent cache. The Claude Code check uses `jq` when available.
+For Grok, it uses `GROK_HOME` or `~/.grok` and requires the installed
+checkpoint hooks to match [`grok/hooks.json`](grok/hooks.json). It reads only
+your own `config.toml`, not project, managed or hosted servers.
+
+The Codex and Grok checks first use `uv` to find an installed Python 3.11 or
+later, then try `python3` on `PATH` if needed. The TOML parser requires
+`tomllib`. The `uv` probe runs offline with downloads disabled and uses
+temporary storage instead of the persistent cache. The Claude Code check uses
+`jq` when available.
 
 When the parser is available, the script checks configuration syntax, basic MCP
 fields, and the local environment variables they reference. It reports only

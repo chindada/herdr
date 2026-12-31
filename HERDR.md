@@ -34,12 +34,13 @@ and target. For scripts you use, set `herdr_source` to the verified absolute
 source checkout path on the machine running them. A URL-only guide works with
 installed tools. Report missing checkpoint support for work that requires it.
 Export only the credentials the agent needs, following the
-[Claude Code guide](claude/README.md#4-mcp-credentials) or
-[Codex guide](codex/README.md#mcp-credentials) if needed.
+[Claude Code guide](claude/README.md#4-mcp-credentials),
+[Codex guide](codex/README.md#mcp-credentials) or
+[Grok guide](grok/README.md#mcp-servers-and-credentials) if needed.
 
 To check the launch environment, run the Herdr source script from the
-target pane with `codex`, `claude`, or `claude-k`. The check fails when a
-required item such as `uv` is missing.
+target pane with `codex`, `claude`, `claude-k`, or `grok`. The check fails
+when a required item such as `uv` is missing.
 
 ```zsh
 "$herdr_source/scripts/check-env.zsh" codex
@@ -82,6 +83,22 @@ user can opt in to an [automatic fallback for that launch](claude/README.md#3-co
 Declining keeps the normal launch above and manual recovery. Pasting a
 starter cannot enable the fallback. Keep the running lead and check its
 [actual protection](#claude-lead-context) during setup.
+
+To lead from Grok, first follow
+[Lead a Herdr team](grok/README.md#lead-a-herdr-team) in the Grok guide.
+It covers setup, folder trust, what the second flag skips and the connector
+check before you paste the starter prompt.
+
+```zsh
+grok --no-leader --always-approve
+```
+
+A running Grok can show another program name. A pane runs Grok if the same
+`hc get` shows both of these:
+
+- `foreground.name` is `grok` or `agent-host`, or starts with `grok-` or
+  `agent-host-`.
+- `status.app` is `grok`.
 
 ## Launch rules
 
@@ -164,6 +181,9 @@ then repeats them in a short non-agent `hc run --rm --no-notify` PTY probe.
 Add `--pty` to require that PTY probe on the direct route too. Login startup
 output is ignored, and only parsed facts are printed.
 
+`--cli` names the lead's CLI: `codex`, `claude` or `grok`. `--profile` names
+a member's profile, which is never Grok.
+
 Options are typed and stay the same in every attempt. `--codex-profile`
 selects the Codex profile and `--settings` the Claude settings file.
 `--codex-home` sets `CODEX_HOME`; without it, an inherited `CODEX_HOME`
@@ -195,7 +215,8 @@ question.
 | `"$herdr_source/scripts/check-env.zsh" <target>` | Commands, paths, variable names | No |
 | `codex mcp list` | Configuration inventory | Can contact configured HTTP MCP servers during authentication discovery and send configured headers |
 | `claude mcp list` | Eligible servers answer | Yes |
-| `/mcp` and one read-only tool call | The capability used by that call works | Yes |
+| `grok mcp doctor` | Configured servers answer | Yes |
+| `/mcp`, or `/mcps` in Grok, and one read-only tool call | The capability used by that call works | Yes |
 
 Use `"$herdr_source/scripts/check-env.zsh" codex` for local-only verification. Add
 `--profile <name>` to include a named user profile.
@@ -271,6 +292,9 @@ node "$herdr_source/scripts/herdr-team.cjs" target --lead "$lead" \
   --cli codex --checkout "$project_dir" --space "$space_id"
 ```
 
+Set `--cli` to the lead's CLI: `codex`, `claude` or `grok`. For Grok, the
+check applies both parts of the rule in [Quick start](#quick-start).
+
 Exit 0 verifies live evidence, the lead address and foreground CLI, one
 physical checkout directory and exactly one local pane for the lead in that
 space. Warnings for an old launch folder, an old space folder or a different
@@ -289,11 +313,13 @@ Record these values:
 
 ### Agree on the roster
 
-The requested roster authorizes its listed roles and commands. Either CLI
-can be a coder or reviewer. The roster and per-turn assignment determine
-the role. When no roster is authorized, propose the smallest suitable set
-of roles and wait for the user's launch authorization.
-For review work, reserve two eligible reviewers as described in
+The requested roster authorizes its listed roles and commands. Codex and
+Claude Code can each be a coder or reviewer. Grok only leads, with the fixed
+roster in its starter prompt, and its subagents never fill a role. An entry
+without authorization stays pending. The roster and per-turn assignment
+determine the role. When a Codex or Claude lead has no authorized roster,
+propose the smallest suitable set of roles and wait for the user's launch
+authorization. For review work, reserve two eligible reviewers as described in
 [Review and repair](#review-and-repair).
 
 Inspect `hc ls` and verify candidates with `hc get`. Reuse an authorized
@@ -358,6 +384,14 @@ force delivery or use keys to bypass a prompt.
 A failed or timed-out send may have arrived. Check status, screen and any
 acknowledgment, including after `not_started` from `hc send --wait`.
 Retry only after confirming non-delivery and checking the input again.
+
+A Grok pane can also show a subagent or the dashboard. Before you send a
+Grok lead a handback, `/rename`, `/compact` or a continuation, its pane must
+show the main conversation with its normal composer. In a subagent view, on
+the dashboard or if unsure, print locally and send nothing. If its program
+name looks like `agent-host-…`, identify it by the rule in
+[Quick start](#quick-start). [Grok lead context](#grok-lead-context) explains
+how it waits and when it reads your message.
 
 Run each `hc wait` alone in its own tool call. End the call when it returns.
 For `reason: message`, process the next input, which may arrive late. The
@@ -546,15 +580,16 @@ native conversation title to its verified terminal address. Take
 herdr-app do tab.rename --id "$team_tab" --name "$space_name-lead"
 ```
 
-In Codex, have each session call its own native title tool when available.
-For `mcp__codex_tui__set_thread_title`, supply the address as `title` and
-omit `threadId`. For Claude Code, use its native `/rename <address>`
-command. If delivering it with `hc keys`, verify the address, foreground
-CLI, parent, and cwd with `hc get`. Inspect `hc read --lines 0` for an
-idle or completed turn with an empty composer and no dialog or queued
-input. Send the literal command keys and one Enter only at that safe
-boundary. Verify the native title and report any title change the
-running CLI cannot support.
+In Codex, have each session call its own native title tool when available. For
+`mcp__codex_tui__set_thread_title`, supply the address as `title` and omit
+`threadId`. For Claude Code and for a Grok lead, use the native
+`/rename <address>` command. If delivering it with `hc keys`, verify the
+address, foreground CLI, parent, and cwd with `hc get`. Inspect
+`hc read --lines 0` for an idle or completed turn with an empty composer and
+no dialog or queued input. Send the literal command keys and one Enter only at
+that safe boundary. Verify the native title and report any title change the
+running CLI cannot support. For Grok, `hc get` shows `<address> - grok`,
+because Grok adds its name.
 
 During initial setup and whenever a pane is reused or replaced, map the
 lead and all members to pane IDs in `herdr-app ls`. Set each Pixel HQ pane
@@ -803,14 +838,14 @@ authorized local work that does not depend on the other repository.
 ### Review and repair
 
 The lead assigns an author and at least two distinct, eligible nonauthor
-reviewers from the authorized roster, in [rotation](#run-an-assignment).
-When the roster authorizes both CLIs, at least one reviewer uses a different
-CLI from the original author. An installed CLI that the roster does not
-authorize adds no requirement. For the last slot, skip members who would leave
-that requirement unmet. Record each reviewer's address, CLI, candidate SHA-256,
-and any candidate changes they authored. If fewer than two eligible reviewers
-are available, or none can meet the CLI requirement, hold the gate and
-request authorization for any additional member needed.
+reviewers from the authorized roster, in [rotation](#run-an-assignment). When
+the roster authorizes both Codex and Claude Code, at least one reviewer uses a
+different CLI from the original author. An installed CLI that the roster does
+not authorize adds no requirement. For the last slot, skip members who would
+leave that requirement unmet. Record each reviewer's address, CLI, candidate
+SHA-256, and any candidate changes they authored. If fewer than two eligible
+reviewers are available, or none can meet the CLI requirement, hold the gate
+and request authorization for any additional member needed.
 
 1. The author runs the assigned checks and hands back the files and results.
    The lead freezes the candidate and gives both reviewers the same archive.
@@ -938,19 +973,22 @@ execution.
 
 When a Claude Code shell safety prompt blocks a member, the lead assists,
 whichever CLI the lead runs. A Claude lead on `claude` or `claude-k` can also
-be blocked. During setup, it designates one verified READY member from the
-existing roster as its safety helper, briefs the helper on these rules, and
-records and reports the helper's actual address. If the helper becomes
-unavailable, the lead designates another. With no READY member, it reports
-the duty as pending and the user remains the fallback.
+be blocked. So can a Grok lead, because `ask` rules, hooks that ask, folder
+trust and sign-in can still stop it. During setup, a Claude or Grok lead
+designates one verified READY member from the existing roster as its safety
+helper, briefs the helper on these rules, and records and reports the helper's
+actual address. If the helper becomes unavailable, the lead designates
+another. With no READY member, it reports the duty as pending and the user
+remains the fallback.
 
 The duty is not an assignment. It adds no role, roster entry, launch option,
 or permission, moves nobody in a rotation, and grants no lead authority. The
 helper acts when an authorized status check, such as the one before a
 handback, or the user shows that the lead is blocked or has reached a
-[context threshold](#claude-lead-context). It does not poll.
+[context threshold](#lead-context-thresholds). It does not poll.
 
-For a shell safety prompt, whoever assists takes these steps:
+For a shell safety prompt, or any prompt that stops a Grok lead, whoever
+assists takes these steps:
 
 1. Read the blocked pane only with existing read-only authorization.
    Otherwise report its visible status and ask the user what the prompt shows.
@@ -1039,16 +1077,17 @@ the user. Leave each prompt for the user unless they authorize a response.
 
 ### Context checkpoints
 
-Checkpoint use requires the shared helper and both hooks. Install the helper
-from the Herdr source checkout. Run the same command after updating it.
+Checkpoint use requires the shared helper and the CLI's hooks. Install the
+helper from the Herdr source checkout. Run the same command after updating it.
 
 ```zsh
 mkdir -p "$HOME/.local/bin"
 install -m 0755 "$herdr_source/scripts/herdr-context.cjs" "$HOME/.local/bin/herdr-context"
 ```
 
-Enable the hooks in the [Codex guide](codex/README.md#context-checkpoints)
-and the [Claude Code guide](claude/README.md#3-configuration) for each
+Enable the hooks in the [Codex guide](codex/README.md#context-checkpoints),
+the [Claude Code guide](claude/README.md#3-configuration) and, for a Grok
+lead, the [Grok guide](grok/README.md#context-checkpoints) for each
 configuration that launches team panes. Claude Code 2.1.295 or later is
 required for the `PreCompact` handler's `onFailure: "block"` setting.
 [Claude Code hooks reference](https://code.claude.com/docs/en/hooks)
@@ -1089,11 +1128,11 @@ directory outside the checkout. [Node subprocess API](https://github.com/nodejs/
 For each context check, use a current percent-used `agent.context` from
 `hc get -- <terminal>` or a visible context footer from
 `hc read --lines 0 -- <terminal>`. If a slash command is needed, use Codex
-`/status` or Claude Code `/context` only after verifying the pane is idle or
-done, the composer is empty, and there is no dialog or draft. Convert a
-remaining percentage to percent used. Treat missing or stale readings as
-unknown when a current value cannot be read safely. Account usage and
-rate-limit quota are separate measurements.
+`/status`, or `/context` in Claude Code or Grok, only after verifying the
+pane is idle or done, the composer is empty, and there is no dialog or draft.
+Convert a remaining percentage to percent used. Treat missing or stale
+readings as unknown when a current value cannot be read safely. Account usage
+and rate-limit quota are separate measurements.
 [OpenAI developer commands](https://learn.chatgpt.com/docs/developer-commands?surface=cli)
 [Anthropic Claude Code commands](https://code.claude.com/docs/en/commands)
 
@@ -1102,6 +1141,41 @@ refresh the checkpoint and report pointers. At 80% used
 or above, also look for the next safe stopping point and coordinate
 compaction using the procedure below if it would help. When the boundary is
 unsafe, wait for a safe one or report the blocker to the lead.
+
+#### Lead context thresholds
+
+These rules apply to Claude and Grok leads. Codex leads keep the reminders
+above.
+
+Check the lead's usage at setup, before dispatch, on receipt of a handback
+and before and after large reads or long work. Keep the recipient checks.
+If no reading is reliable, report unknown, refresh the note, retain any
+hold and seek a safe reading before more large work.
+
+| Lead context used | Add this action at or above the threshold |
+| --- | --- |
+| 60% | Refresh the note and report pointers. Limit further reads. |
+| 70% | At the next safe stop, refresh the note, log the request, ask an authorized peer to compact and end the turn. |
+| 80% | Immediately suspend new dispatch. Preserve state, collect pending results and arrange recovery. |
+| 90% | Immediately alert the user with the risk, recovery status and any action needed. Keep the hold. |
+
+Apply every crossed action on a jump. A jump from 59% to 91% requires
+the hold and alert immediately. Escalate a limit error or unusable prompt
+at any reading.
+
+Brief the [existing safety helper](#claude-code-tool-use) to flag missed
+thresholds during authorized contact or on user notice. Use only existing
+read access and [safe communication](#prepare-team-communication). Print
+in the helper's pane if contact is unsafe or print-only. Alert the user at
+90% or on failure. Observation grants no authority to type or compact.
+Replace an unavailable helper with another verified READY member or
+involve the user.
+
+Link the lead's 2,048-byte note to the durable task record. Include scope,
+candidate SHA-256 and exact next action in the note. Keep both ordered
+rotations, original authors, sole editor, assignments, pending dispatches,
+acknowledgments, outstanding peer requests, pending and collected reports,
+decisions and blockers in the record.
 
 #### Claude lead context
 
@@ -1122,40 +1196,122 @@ unknown settings and any unverified trigger at setup. Use verified manual
 recovery where allowed. If hooks or recovery are unsafe, preserve state,
 suspend dispatch and involve the user.
 
-With or without the fallback, check the lead's usage at setup, before
-dispatch, on receipt of a handback and before and after large reads or long
-work. Keep the recipient checks. Prefer current `agent.context`, then the
-visible `ctx` footer through an authorized screen read. Use `/context` only
-at the idle boundary above with no queued input. Since Claude Code 2.1.336,
-the local [footer percentage](https://code.claude.com/docs/en/statusline#context-window-fields)
+With or without the fallback, follow the
+[lead context thresholds](#lead-context-thresholds). Prefer current
+`agent.context`, then the visible `ctx` footer through an authorized screen
+read. Use `/context` only at the idle boundary above with no queued input.
+Since Claude Code 2.1.336, the local
+[footer percentage](https://code.claude.com/docs/en/statusline#context-window-fields)
 uses the auto-compact window when enabled and the context window otherwise.
-If no reading is reliable, report unknown, refresh the note, retain any
-hold and seek a safe reading before more large work.
+Claude controls [automatic timing](https://code.claude.com/docs/en/model-config#context-window-and-auto-compaction).
 
-| Lead context used | Add this action at or above the threshold |
-| --- | --- |
-| 60% | Refresh the note and report pointers. Limit further reads. |
-| 70% | At the next safe stop, refresh the note, log the request, ask an authorized peer to compact and end the turn. |
-| 80% | Immediately suspend new dispatch. Preserve state, collect pending results and arrange recovery. |
-| 90% | Immediately alert the user with the risk, recovery status and any action needed. Keep the hold. |
+#### Grok lead context
 
-Apply every crossed action on a jump. A jump from 59% to 91% requires
-the hold and alert immediately. Escalate a limit error or unusable prompt
-at any reading. Claude controls [automatic timing](https://code.claude.com/docs/en/model-config#context-window-and-auto-compaction).
+Grok cannot stop a compaction, so the durable team record is the authority
+and the note only points to it. Update the record at every dispatch,
+handback and decision, and keep its path in the note.
 
-Brief the [existing safety helper](#claude-code-tool-use) to flag missed
-thresholds during authorized contact or on user notice. Use only existing
-read access and [safe communication](#prepare-team-communication). Print
-in the helper's pane if contact is unsafe or print-only. Alert the user at
-90% or on failure. Observation grants no authority to type or compact.
-Replace an unavailable helper with another verified READY member or
-involve the user.
+Grok's guide says that automatic compaction starts at 85%. Grok Build 2.0.31
+started it at about 80% of a 500k window, and
+`auto_compact_threshold_percent` had no effect there. So do not put off a peer
+compaction that is due at 70%. At 80%, Grok may already compact.
 
-Link the lead's 2,048-byte note to the durable task record. Include scope,
-candidate SHA-256 and exact next action in the note. Keep both ordered
-rotations, original authors, sole editor, assignments, pending dispatches,
-acknowledgments, outstanding peer requests, pending and collected reports,
-decisions and blockers in the record.
+After any compaction, a hook leaves a marker file. While it exists, another
+hook adds a reminder to each tool result, and `herdr-context record` refuses
+to replace a saved note that `load` can still restore. A successful `load` or
+`record` removes the marker. The
+[Grok guide](grok/README.md#context-checkpoints) describes the hooks.
+
+Do not depend on the marker. If the hook that writes it fails, no reminder may
+come and `record` may not refuse. The reminder also arrives with a tool result,
+so it cannot stop the first call after a compaction or other calls issued
+together with it.
+
+Grok has no `agent.context` label. Use the `ctx` footer. It can lag, so a
+reading from before large reads or long work is unknown. Read it again with
+`hc read --lines 0 -- "$HC_TERMINAL_ID"`. If it is still old, end the turn so
+that an authorized peer can check it.
+
+**Recovery.** After any compaction, manual or automatic, hold new work and
+dispatch. Run `herdr-context load` first, even without a reminder. Release the
+hold only with a fresh reading below 70% and one of these outcomes:
+
+- `load` exits 0 and the note agrees with the durable team record.
+- No note loads. Use the team record to rebuild the task, and check the result
+  against live members and open handbacks. Then run `herdr-context record`,
+  which must exit 0. If you lost the path of the team record, ask a READY
+  member or the user for it.
+
+Cancel superseded peer requests in the team record. Any unresolved gap keeps the
+hold. Recording before the task is rebuilt does not release the hold.
+Report every automatic compaction to the user. Never restart or change the
+threshold to bypass a hold.
+
+**Waiting.** Run `hc wait --timeout 45` alone in the foreground. Set the
+limit, because Grok's shell has a default limit of 120 seconds and `hc wait`
+one of 180. By default Grok queues a message until the turn ends, and
+background work can delay it further. With `follow_up_behavior = "steer"`, the
+message joins the running turn.
+
+If the wait returns `reason: message` or moves to the background, do not wait
+again in that turn. If the message is already in the conversation, handle it
+first. Then end the turn and process queued input when it arrives. Ignore
+only the old command's late result. Never monitor members in the background.
+
+**Initialization.** Run this check from the checkout root before recording.
+Only `SessionStart` writes the active pointer. With one top-level session per
+pane, a matching pointer written after the foreground process started
+establishes initialization for this launch. `ps` reports whole seconds, and a
+pointer from the start second passes, because `SessionStart` writes when a
+session starts, not when it ends, so an earlier session would have to run
+that hook, exit and be followed by this launch on the same pane within that
+one second.
+
+```zsh
+node -e '
+const fs = require("node:fs");
+const { execFileSync } = require("node:child_process");
+const { createHash } = require("node:crypto");
+const pane = process.argv[1] || process.env.HC_TERMINAL_ID;
+const core = process.env.HC_SESSION;
+const file = (kind, ...rest) => {
+  const key = JSON.stringify(core ? [kind, core, ...rest] : [kind, ...rest]);
+  const name = createHash("sha256").update(key).digest("hex");
+  return `/tmp/herdr-context-${process.getuid()}/${name}`;
+};
+const run = (cmd, ...args) => execFileSync(cmd, args, {
+  encoding: "utf8", env: { ...process.env, LC_ALL: "C" }, stdio: ["ignore", "pipe", "ignore"]
+});
+function gap() {
+  if (!pane) return "missing pane";
+  const live = JSON.parse(run("hc", "get", "--", pane));
+  const pid = live.foreground?.pid;
+  if (live.address !== pane || live.state !== "live" || !Number.isInteger(pid) || pid <= 0)
+    return "unknown foreground process";
+  const start = Date.parse(run("ps", "-p", String(pid), "-o", "lstart=").trim());
+  if (!Number.isFinite(start)) return "unknown process start";
+  const path = file("active", pane);
+  const info = fs.lstatSync(path, { throwIfNoEntry: false });
+  if (!info?.isFile()) return "missing pointer";
+  if (info.mtimeMs <= start) return "stale pointer";
+  const { session, checkout } = JSON.parse(fs.readFileSync(path, "utf8"));
+  if (checkout !== fs.realpathSync.native(process.cwd())) return "wrong checkout";
+  const owner = file("session", pane, checkout);
+  if (!session || !fs.lstatSync(owner, { throwIfNoEntry: false })?.isFile() ||
+      fs.readFileSync(owner, "utf8") !== session) return "owner mismatch";
+}
+try {
+  const reason = gap();
+  console.log(reason ? `initialized=no (${reason})` : "initialized=yes");
+} catch {
+  console.log("initialized=no (unreadable launch or checkpoint data)");
+}
+'
+```
+
+Record only after `initialized=yes`. Any other result names the gap and holds
+dispatch. To check another pane on the same Core, add its address after the
+closing quote.
 
 #### Save and restore checkpoints
 
@@ -1164,23 +1320,32 @@ session reports a checkout mismatch, return to the checkout in the diagnostic.
 The default Core keeps its existing keys and legacy per-checkout lookup.
 Each named Core (`HC_SESSION`) has separate checkpoint files. Older shared
 files cannot establish ownership for a named Core. After updating the helper,
-start a fresh CLI session on that named Core with both hooks trusted, verify
-that `SessionStart` initialized the session in its assigned checkout and
-record a new task note before compaction.
+start a fresh CLI session on that named Core with all checkpoint hooks of the
+selected CLI trusted, verify that `SessionStart` initialized the session in its
+assigned checkout and record a new task note before compaction.
 
-Each new, resumed, cleared, or forked session starts without a note, so
-record one in that session before compacting. `PreCompact` saves the note
-for the current session. It blocks compaction in a Herdr pane when the
-session has no note or the save fails, including when the helper is
-missing or exits with an error. A Codex hook that is untrusted or times
-out cannot protect compaction, so confirm both hooks with `/hooks`. After
-compaction, `SessionStart` prompts the agent to run `herdr-context load`
-in the same session and checkout. Check the restored task data against the
-latest assignment and candidate and confirm the exact next action before
-resuming and recording a replacement note.
+Each new, resumed, cleared, or forked session starts without a note, so record
+one in that session before compacting. `PreCompact` saves the note for the
+current session. In Codex and Claude Code it blocks compaction in a Herdr pane
+when the session has no note or the save fails, including when the helper is
+missing or exits with an error. A Codex hook that is untrusted or times out
+cannot protect compaction, so confirm both hooks with `/hooks`. After
+compaction, `SessionStart` prompts the agent to run `herdr-context load` in
+the same session and checkout. Check the restored task data against the latest
+assignment and candidate and confirm the exact next action before resuming and
+recording a replacement note.
 
-Run one interactive agent per Herdr pane. Prefix every nested Codex or Claude
-Code invocation, including noninteractive commands, with
+`herdr-context load` works only while the current note equals the copy that
+the last compaction saved. After you record a new or changed note, it fails
+until the next compaction. This is normal for every CLI.
+
+Grok's `PreCompact` saves the note too, but it cannot block a compaction.
+After one, a reminder with each tool result normally takes the place of
+`SessionStart`. With or without it, a Grok lead follows the recovery rule in
+[Grok lead context](#grok-lead-context).
+
+Run one interactive agent per Herdr pane. Prefix every nested Codex, Claude
+Code or Grok invocation, including noninteractive commands, with
 `env -u HC_TERMINAL_ID` so the parent session keeps its checkpoint state.
 
 Choose to compact at a useful stopping point while there is still room
@@ -1213,11 +1378,11 @@ hc get -- "$peer"
 hc read --lines 0 -- "$peer"
 ```
 
-For a Claude lead, verify the request is still outstanding in the durable
-record and automatic recovery has not superseded it. If uncertain, stop
-and report. Check the status and screen right away. Continue when the peer
-is idle or done, its composer is empty and the pane shows no dialog, draft
-or queued input. Then invoke the helper on its own.
+For a Claude or Grok lead, verify the request is still outstanding in the
+durable record and automatic recovery has not superseded it. If uncertain,
+stop and report. Check the status and screen right away. Continue when the
+peer is idle or done, its composer is empty and the pane shows no dialog,
+draft or queued input. Then invoke the helper on its own.
 
 ```zsh
 herdr-context compact "$peer"
@@ -1269,10 +1434,10 @@ and verify usage below 70% before dispatch resumes.
 The lead verifies recovery with one authorized disposable interactive Herdr
 session per CLI on the team's launch route and effective checkpoint setup.
 Verify the disposable address and checkout before typing. Keep active team
-panes out of the test. Observe current-session initialization and verify both
-checkpoint hooks are active. Run `herdr-context record` from the assigned
-checkout with a unique test marker, task, and exact next action. Compact using
-the verified idle boundary above.
+panes out of the test. Observe current-session initialization and verify the
+CLI's checkpoint hooks are active. Run `herdr-context record` from the
+assigned checkout with a unique test marker, task, and exact next action.
+Compact using the verified idle boundary above.
 
 For Codex, wait for the CLI to report compaction complete. Verify an idle or
 done pane with an empty composer and no dialog or draft, then send one
@@ -1280,11 +1445,61 @@ ordinary test continuation in the same session and checkout. Omit the test
 marker, task, and exact next action from the prompt. Verify that Codex
 delivers the queued `SessionStart` load instruction on that turn. For Claude
 Code, observe the post-compaction `SessionStart` load instruction as the CLI
-delivers it. For both CLIs, verify that `herdr-context load` actually runs in
+delivers it. For every CLI, verify that `herdr-context load` actually runs in
 the same session and checkout and exits 0. Compare the loaded marker, task,
 and exact next action with the recorded values and verify the pane returns
 ready.
 [Codex 0.172.0 manual compaction hook test](https://github.com/openai/codex/blob/rust-v0.172.0/codex-rs/core/tests/suite/hooks.rs#L2187-L2257)
+
+For Grok, start the disposable session with the [lead launch](#quick-start)
+and check its initialization with the command in
+[Grok lead context](#grok-lead-context). Give it the exact
+`herdr-context record` command and tell it to open no file, because a session
+that looks up the syntax in the helper source also reads the reminder. After
+`/compact`, check the marker file. This is an empty file that the hook leaves
+for this Core and pane, not the test marker in the note. Set `test_pane` to
+the verified address of the session and run this command on the same machine
+and Core.
+
+```zsh
+core="${HC_SESSION:+$(printf '%s' "$HC_SESSION" | shasum -a 256 | cut -d ' ' -f 1)}"
+[[ -e "/tmp/herdr-context-$(id -u)/compacted-$core-$test_pane" ]] &&
+  print present || print absent
+```
+
+It must print `present`. Then send only this message. It gives none of the
+recorded facts. It calls the reminder a hook note, because the model provider
+refused a message that asked for a system reminder.
+
+```text
+Run pwd as a single tool call. A hook that I installed for checkpoint recovery
+may attach a note to the tool result. If there is such a note, repeat it in
+full, then do what it says and tell me the task, marker and next action. If
+there is none, say no note.
+```
+
+After `load` exits 0, the command above must print `absent`. Then send this
+message. The answer must be no.
+
+```text
+Run pwd alone once more. Did a hook note about a compaction come with this
+result? Answer yes or no.
+```
+
+Delivery counts only if Grok quotes the complete hook note word for word from
+the first tool result after the compaction. The quote may come after `load`.
+Each session can prove it once. The operator compares the quote privately with
+the texts under
+[Fixed interfaces](docs/superpowers/specs/0014-grok-lead.md#fixed-interfaces).
+Never give the tested session that text in a message, note, file or `load`
+output, and keep that specification, the helper source and its tests out of
+the session. Record only yes or no.
+
+A refusal, a paraphrase, a shortened quote, earlier exposure or an uncertain
+source leaves delivery unverified. The check also fails if the marker file does
+not appear, stays after `load`, or another hook note follows. In any of these
+cases, restore any setting you changed for the test, close the session, stop
+and report. Hold dispatch while evidence is missing.
 
 The lead keeps a durable per-CLI record of the operator, commands and exit
 statuses, observed results, CLI and Herdr versions, machine and launch
@@ -1374,7 +1589,10 @@ Choose the prompt for your running lead and team.
 | `claude` or `claude-k` | One coder and one reviewer each for Codex and primary `claude` | [claude-lead-mixed.md](prompts/claude-lead-mixed.md) |
 | `claude` or `claude-k` | One coder and one reviewer each for `claude` and `claude-k` | [claude-only.md](prompts/claude-only.md) |
 | Codex | Two coders and two reviewers on the default Codex profile | [codex-only.md](prompts/codex-only.md) |
+| Grok | One coder and one reviewer each for Codex and primary `claude` | [grok-lead-mixed.md](prompts/grok-lead-mixed.md) |
 
-Each file has one complete block to paste into the lead. Edit its roster to
-authorize only the roles and launch commands you want. Use it on its own for
-setup, or append a task to start after READY.
+Each file has one complete block to paste into the lead. For a Codex or
+Claude lead, edit its roster to authorize only the roles and launch commands
+you want. Grok's roster is fixed and needs all three tools: Grok, Codex and
+Claude Code. Use a prompt on its own for setup, or append a task to start
+after READY.

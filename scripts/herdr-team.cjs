@@ -72,6 +72,21 @@ function sameDir(a, b) {
   }
 }
 
+// Design: compare the lead's foreground program with --cli. Grok needs two facts
+// because its binary has a versioned name that other commands share, and a
+// status alone is only what a program reports about itself.
+// Implementation: return the first mismatch as a message, or "" when it fits.
+// Example: cliMismatch({foreground: {name: "agent-host-2.0.31-macos-aarch64"},
+// status: {app: "grok"}}, "grok") is "".
+function cliMismatch(lead, cli) {
+  const { name } = lead.foreground;
+  const fits = cli === "grok" ? /^(grok|agent-host)(-|$)/.test(name) : name === cli;
+  if (!fits) return `The lead's foreground CLI is ${name}, not ${cli}.`;
+  const app = lead.status?.app;
+  if (cli === "grok" && app !== "grok") return `The lead reports program ${isText(app) ? app : "none"}, not grok.`;
+  return "";
+}
+
 // Design: check the spec's target rules with complete live evidence before
 // any probe. Implementation: gather all four answers, reject incomplete
 // evidence, then compare. Warnings never change the target. Example:
@@ -104,7 +119,8 @@ function verifyTarget(opts) {
   if (!sameDir(opts.checkout, process.cwd()) || !sameDir(opts.checkout, fg.cwd)) {
     fail("The checkout, the current folder and the lead's foreground folder are not the same directory.");
   }
-  if (fg.name !== opts.cli) fail(`The lead's foreground CLI is ${fg.name}, not ${opts.cli}.`);
+  const mismatch = cliMismatch(lead, opts.cli);
+  if (mismatch) fail(mismatch);
   const labels = isMap(lead.labels) ? lead.labels : {};
   if (!("herdr.space" in labels)) fail("The lead has no herdr.space label; recheck after the layout settles.");
   else if (labels["herdr.space"] !== opts.space) fail(`The lead's herdr.space label is ${labels["herdr.space"]}, not ${opts.space}.`);
@@ -131,7 +147,7 @@ function verifyTarget(opts) {
 
   const checkout = fs.realpathSync.native(opts.checkout);
   const lines = [
-    `[OK] Lead ${opts.lead} (parent ${lead.parent ?? "none"}) runs ${fg.name} in ${checkout}`,
+    `[OK] Lead ${opts.lead} (parent ${lead.parent ?? "none"}) runs ${opts.cli === "grok" ? `grok (${fg.name})` : fg.name} in ${checkout}`,
     `[OK] Core ${server.core.name}/${server.core.id}`,
     `[OK] Space ${space.name} ${space.id} on this machine, tab ${spot.tab}, pane ${spot.pane}`,
     `[Note] The window shows space ${shown.space}, tab ${shown.tab}, focused pane ${shown.focused_pane}`,
@@ -152,7 +168,7 @@ function checkTargetFlags(opts) {
   for (const key of ["lead", "cli", "checkout", "space"]) {
     if (!isText(opts[key])) throw new UsageError(`--${key} is required.`);
   }
-  if (!["codex", "claude"].includes(opts.cli)) throw new UsageError("--cli must be codex or claude.");
+  if (!["codex", "claude", "grok"].includes(opts.cli)) throw new UsageError("--cli must be codex, claude or grok.");
   if (!path.isAbsolute(opts.checkout)) throw new UsageError("--checkout must be an absolute path.");
 }
 
